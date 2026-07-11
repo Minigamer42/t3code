@@ -34,6 +34,7 @@ import {
 import {
   contextCompactionLabel,
   providerErrorPresentation,
+  turnItemToolActivityPresentation,
   workEntryIndicatesToolFailure,
 } from "@t3tools/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
@@ -369,7 +370,7 @@ function projectedWorkEntryTone(item: OrchestrationV2TurnItem): WorkLogEntry["to
   }
 }
 
-function projectedWorkEntry(
+function projectedWorkEntryBase(
   row: OrchestrationV2ProjectedTurnItem,
   resolve: MessageResolver,
   locale?: string,
@@ -544,7 +545,25 @@ function projectedWorkEntry(
   }
 }
 
-/** Preserve visibleTurnItems' committed order; interleave client messages by timestamp. */
+function projectedWorkEntry(row: OrchestrationV2ProjectedTurnItem, resolve: MessageResolver, locale?: string): WorkLogEntry {
+  const entry = projectedWorkEntryBase(row, resolve, locale);
+  const presentation = turnItemToolActivityPresentation(row.item);
+  return presentation === undefined
+    ? entry
+    : {
+        ...entry,
+        label: presentation.summary,
+        ...(presentation.detail ? { detail: presentation.detail } : {}),
+      };
+}
+
+/**
+ * Builds the web timeline in the exact order committed by `visibleTurnItems`.
+ * Committed rows are presented directly from their projected item. Queued
+ * input is absent by construction until dispatch creates its user turn item.
+ * Persistent client-owned messages are inserted by timestamp without sorting
+ * the canonical sequence. True optimistic sends remain appended afterward.
+ */
 export interface TimelineEntriesInput {
   readonly visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
   readonly optimisticMessages: ReadonlyArray<ChatMessage>;
