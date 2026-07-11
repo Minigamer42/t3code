@@ -44,7 +44,6 @@ import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   expandRunFold,
   INITIAL_RUN_FOLDS,
-  runFoldsAfterLatestRunChange,
   toggleRunFold,
 } from "@t3tools/client-runtime/work-log/run-folds";
 import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/work-log/scroll-anchor";
@@ -637,24 +636,18 @@ const ConversationTimeline = memo(function ConversationTimeline({
     });
   };
 
-  const [observedLatestRun, setObservedLatestRun] = useState({
+  const activeRunId = runningRunId ?? (latestRun?.status === "running" ? latestRun.runId : null);
+  const [observedActiveRun, setObservedActiveRun] = useState({
     identity: listIdentityKey,
-    runId: latestRun?.runId,
-    status: latestRun?.status,
+    runId: activeRunId,
   });
-  if (
-    observedLatestRun.identity !== listIdentityKey ||
-    observedLatestRun.runId !== latestRun?.runId ||
-    observedLatestRun.status !== latestRun?.status
-  ) {
-    setObservedLatestRun({
-      identity: listIdentityKey,
-      runId: latestRun?.runId,
-      status: latestRun?.status,
-    });
-    const { runId, status } = observedLatestRun;
-    if (observedLatestRun.identity === listIdentityKey && latestRun && runId && status) {
-      setRunFolds((folds) => runFoldsAfterLatestRunChange(folds, { runId, status }, latestRun));
+  let effectiveRunFolds = paintedRunFolds;
+  if (observedActiveRun.identity !== listIdentityKey || observedActiveRun.runId !== activeRunId) {
+    setObservedActiveRun({ identity: listIdentityKey, runId: activeRunId });
+    if (observedActiveRun.identity === listIdentityKey && observedActiveRun.runId !== null) {
+      const completedRunId = observedActiveRun.runId;
+      effectiveRunFolds = expandRunFold(paintedRunFolds, completedRunId);
+      setRunFolds((folds) => expandRunFold(folds, completedRunId));
     }
   }
 
@@ -746,8 +739,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     }
   }
   const { expandedRunIds } = activeFindRunId
-    ? expandRunFold(paintedRunFolds, activeFindRunId)
-    : paintedRunFolds;
+    ? expandRunFold(effectiveRunFolds, activeFindRunId)
+    : effectiveRunFolds;
 
   const activeFindAttemptId = activeFindMatch
     ? timelineEntries.find((entry) => entry.id === activeFindMatch.entryId)?.attempt?.id
