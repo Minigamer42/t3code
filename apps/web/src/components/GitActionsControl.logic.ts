@@ -362,37 +362,7 @@ export function resolveQuickAction(
   }
 
   if (hasChanges) {
-    if (isBehind || !hasPrimaryRemote) {
-      return {
-        label: resolve(msg({ context: "verb, git action" })`Commit`),
-        disabled: false,
-        kind: "run_action",
-        action: "commit",
-      };
-    }
-    if (hasOpenPr || isDefaultRef) {
-      return {
-        label: resolve(msg("Commit & push")),
-        disabled: false,
-        kind: "run_action",
-        action: "commit_push",
-      };
-    }
-    return {
-      label: resolve(
-        msg`Commit, push & ${select(
-          { term: changeRequestTermKind(terminology) },
-          {
-            mr: "MR",
-            cr: "change request",
-            other: "PR",
-          },
-        )}`,
-      ),
-      disabled: false,
-      kind: "run_action",
-      action: "commit_push_pr",
-    };
+    return { label: resolve(msg({ context: "verb, git action" })`Commit`), disabled: false, kind: "run_action", action: "commit" };
   }
 
   const openPublishAction = (): GitQuickAction => ({
