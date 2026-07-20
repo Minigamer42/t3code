@@ -60,6 +60,12 @@ describe("VcsDriverRegistry", () => {
         ),
       ),
       Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Layer.provide(
+        Layer.mock(VcsProjectConfig.VcsProjectConfig)({
+          resolveKind: (input) => Effect.succeed(input.requestedKind ?? "auto"),
+          resolveBranchNaming: () => Effect.succeed(VcsProjectConfig.defaultBranchNamingConfig),
+        }),
+      ),
     );
 
   it.effect("reuses a negative lookup until a repository is created in an ancestor", () =>
