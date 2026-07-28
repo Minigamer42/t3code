@@ -237,8 +237,8 @@ export class GitLabRepositoryDecodeError extends Schema.TaggedError<GitLabReposi
     operation: Schema.Literals([
       "getRepositoryCloneUrls",
       "createRepository",
-      "getDefaultBranch",
       "createMergeRequest",
+      "getDefaultBranch",
       "getConfiguredChangeRequestTemplate",
     ]),
     repository: Schema.optional(Schema.String),
@@ -419,6 +419,9 @@ const RawGitLabProjectConfigurationSchema = Schema.Struct({
 const decodeGitLabMergeRequestProject = Schema.decodeEffect(
   Schema.fromJsonString(Schema.Struct({ id: Schema.Number, path: TrimmedNonEmptyString })),
 );
+const RawGitLabRemoveSourceBranchSettingSchema = Schema.Struct({
+  remove_source_branch_after_merge: Schema.Boolean,
+});
 
 const decodeGitLabProjectPath = Schema.decodeEffect(
   Schema.fromJsonString(Schema.Struct({ path_with_namespace: TrimmedNonEmptyString })),
@@ -433,6 +436,9 @@ const decodeGitLabRepositoryCloneUrls = Schema.decodeEffect(
 );
 const decodeGitLabProjectConfiguration = Schema.decodeEffect(
   Schema.fromJsonString(RawGitLabProjectConfigurationSchema),
+);
+const decodeGitLabRemoveSourceBranchSetting = Schema.decodeEffect(
+  Schema.fromJsonString(RawGitLabRemoveSourceBranchSettingSchema),
 );
 const decodeGitLabNamespace = Schema.decodeEffect(Schema.fromJsonString(RawGitLabNamespaceSchema));
 
@@ -994,11 +1000,16 @@ export const make = Effect.gen(function* () {
             }),
         ),
       ));
+      const projectResult = yield* execute({ cwd: input.cwd, args: ["api", "projects/:fullpath"] });
+      const projectSettings = yield* decodeGitLabRemoveSourceBranchSetting(projectResult.stdout).pipe(
+        Effect.mapError((cause) => new GitLabRepositoryDecodeError({
+          operation: "createMergeRequest", command: "glab", cwd: input.cwd, cause,
+        })),
+      );
       let project = ":fullpath";
       let targetProjectId: number | undefined;
       if (input.source?.repository || input.source?.owner) {
-        const result = yield* execute({ cwd: input.cwd, args: ["api", "projects/:fullpath"] });
-        const targetProject = yield* decodeGitLabMergeRequestProject(result.stdout).pipe(
+        const targetProject = yield* decodeGitLabMergeRequestProject(projectResult.stdout).pipe(
           Effect.mapError(
             (cause) =>
               new GitLabRepositoryDecodeError({
@@ -1030,6 +1041,8 @@ export const make = Effect.gen(function* () {
             : ["--raw-field", `target_project_id=${targetProjectId}`]),
           "--raw-field",
           `title=${input.draft === true ? draftTitle(input.title) : input.title}`,
+          "--field",
+          `remove_source_branch=${String(projectSettings.remove_source_branch_after_merge)}`,
           "--field",
           "description=@-",
         ],
