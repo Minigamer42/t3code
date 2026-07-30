@@ -52,6 +52,8 @@ import { cn } from "~/lib/utils";
 import {
   buildMenuItems,
   formatGitActionElapsed,
+  isDuplicatePendingThreadBranchSync,
+  type PendingThreadBranchSync,
   GIT_ACTION_SUCCESS_VISIBLE_MS,
   hasUsableGitMenuContent,
   type GitActionProgressPresentation,
@@ -605,6 +607,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const [publishResult, setPublishResult] = useState<SourceControlPublishRepositoryResult | null>(
     null,
   );
+  const pendingThreadBranchSyncRef = useRef<PendingThreadBranchSync | null>(null);
   const sourceControlScope = {
     environmentId: props.environmentId,
     cwd: props.gitCwd,
