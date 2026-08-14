@@ -75,3 +75,7 @@ Choose **Open issues** in the command palette and **Link to this thread** to tra
 
 - **Background fetch or start from origin cannot authenticate, but `git fetch` works**: These fetches never prompt, so T3 Code clears `GIT_ASKPASS` for them. For a noninteractive helper, set both `GIT_ASKPASS` to the helper path and `T3CODE_GIT_PRESERVE_ASKPASS=1` on the host, then restart. This preserves only Git’s helper. SSH prompts and interactive Git Credential Manager dialogs stay disabled, including on Windows. See [service.env](./background-service.md#configure-the-service-environment).
 - **Fork PR badge missing**: Set upstream with `git branch --set-upstream-to=<remote>/<branch>`.
+
+### Run a command after pushing
+
+Set `hooks.afterPush` in `.t3code/vcs.json` to a shell command to run after a successful push. It runs in the repository working directory. T3 waits for it and reports a non-zero exit as an action failure. Pull request creation runs concurrently with the hook; an up-to-date branch does not run it.
