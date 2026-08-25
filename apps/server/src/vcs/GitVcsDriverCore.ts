@@ -13305,6 +13305,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     statusDetails,
     readNonDefaultBranch,
     statusDetailsLocal,
+    resolveBaseRef: (cwd, branch) => resolveBaseBranchForNoUpstream(cwd, branch),
     statusDetailsRemote,
     readStatusPoll,
     readStatusRefreshRefs: Effect.fnUntraced(function* (cwd) {
