@@ -1898,7 +1898,7 @@ function deriveThreadFeedRunFolds(
     const hiddenEntryIds = new Set(
       group.entries
         .filter((entry, index) => {
-          if (entry === terminalEntry) return false;
+          if (entry.type === "message") return false;
           if (foldAgents && isAgentGroup(entry)) return true;
           const isCompaction =
             entry.type === "activity-group" && isContextCompactionActivityGroup(entry);
@@ -1913,7 +1913,6 @@ function deriveThreadFeedRunFolds(
             return false;
           }
           return (
-            !(entry.type === "message" && retainedAnswerIds.has(entry.message.id)) &&
             entry.id !== visibleCompactionId &&
             (!staysOutOfFold(entry) ||
               (wakeEntryIds.has(entry.id) &&
