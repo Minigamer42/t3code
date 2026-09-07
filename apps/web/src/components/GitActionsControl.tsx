@@ -1612,6 +1612,12 @@ function CheckoutGitActionsControl({
   };
 
   const runQuickAction = () => {
+    if (quickAction.kind === "open_commit_dialog") {
+      setExcludedFiles(new Set());
+      setIsEditingFiles(false);
+      setIsCommitDialogOpen(true);
+      return;
+    }
     if (quickAction.kind === "open_publish") {
       setIsPublishDialogOpen(true);
       return;
