@@ -1225,9 +1225,9 @@ export const make = Effect.gen(function* () {
   const pushCurrentBranch = Effect.fn("GitManager.pushCurrentBranch")(function* (
     cwd: string,
     branch: string | null,
-    expectedBranch?: string,
+    options?: { readonly forceWithLease?: boolean; readonly expectedBranch?: string },
   ) {
-    const result = yield* gitCore.pushCurrentBranch(cwd, branch, { expectedBranch });
+    const result = yield* gitCore.pushCurrentBranch(cwd, branch, options);
     if (result.status === "pushed" && result.branch) {
       yield* shareBranchBase(cwd, result.branch);
     }
@@ -5854,7 +5854,7 @@ export const make = Effect.gen(function* () {
       const stepBranch = input.featureBranch ? undefined : input.expectedBranch;
 
       const prepare = Effect.fn("runStackedAction.prepare")(function* () {
-        const initialStatus = yield* gitCore.statusDetails(input.cwd, { includeNumstat: false });
+        const initialStatus = yield* input.forceWithLease ? gitCore.statusDetailsLocal(input.cwd) : gitCore.statusDetails(input.cwd, { includeNumstat: false });
         const wantsCommit = isCommitAction(input.action);
         const wantsPush =
           input.action === "push" ||
@@ -5862,6 +5862,14 @@ export const make = Effect.gen(function* () {
           input.action === "commit_push_pr" ||
           (input.action === "create_pr" &&
             (!initialStatus.hasUpstream || (yield* createPrNeedsPush(input.cwd, initialStatus))));
+
+        if (input.forceWithLease && input.action !== "push") {
+          return yield* new GitManagerError({
+            operation: "runStackedAction",
+            cwd: input.cwd,
+            detail: "Force push with lease is only supported for push actions.",
+          });
+        }
 
         if (
           input.splitCommits &&
@@ -6049,7 +6057,7 @@ export const make = Effect.gen(function* () {
               .emit({
                 kind: "phase_started",
                 phase: "push",
-                label: "Pushing...",
+                label: input.forceWithLease ? "Force pushing with lease..." : "Pushing...",
               })
               .pipe(
                 Effect.tap(() => Ref.set(currentPhase, Option.some("push"))),
@@ -6057,8 +6065,10 @@ export const make = Effect.gen(function* () {
                   pushCurrentBranch(
                     input.cwd,
                     currentBranch,
-                    // The request is opened for the pushed branch, so push it by name.
-                    stepBranch ?? (wantsPr ? (currentBranch ?? undefined) : undefined),
+                    {
+                      expectedBranch: stepBranch ?? (wantsPr ? (currentBranch ?? undefined) : undefined),
+                      ...(input.forceWithLease ? { forceWithLease: true } : {}),
+                    },
                   ),
                 ),
               )

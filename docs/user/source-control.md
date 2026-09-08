@@ -35,6 +35,8 @@ For version 8+, save the server's web URL including any subpath and a repository
 
 On web and desktop enable **Settings → Appearance → Thread details → Git actions**. Canceling a push leaves completed commits and any accepted push in place.
 
+After rebasing a published branch, use **Push** and confirm **Force push with lease**. The push stops if the upstream changed since T3 Code last fetched it.
+
 ## Start, clone, or publish a project
 
 Choose **Add Project** to select a host or paste a Git URL. **New project** initializes a repository under `~/.t3/projects`. For a local repo without a remote, **Git actions → Publish Repository** adds `origin` and pushes your commits.
