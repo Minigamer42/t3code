@@ -8,12 +8,17 @@ import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import { useAtomValue } from "@effect/atom-react";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { threadEnvironment } from "../../state/threads";
 import {
   fileReadExcerpt,
   fileSearchFailureText,
   isJsonToolText,
   toolArgumentLanguage,
   toolCallLines,
+  turnItemCanStopCommand,
   turnItemDetailRevision,
   turnItemNeedsDetailFetch,
   turnItemOutputImages,
@@ -21,14 +26,14 @@ import {
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ExternalLinkIcon } from "lucide-react";
-import { memo, type ReactNode, Suspense, use } from "react";
+import { memo, type ReactNode, Suspense, use, useState } from "react";
 
 import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
 import { useOpenLink } from "../../browser/useOpenLink";
 import { isElectron } from "../../env";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useRenderedAppearance } from "../../hooks/useTheme";
-import { cn } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
@@ -386,6 +391,10 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     props.source,
     streamsOutput,
   );
+  const stopTool = useOrchestrationCommand(threadEnvironment.stopTool, "stop command");
+  const canStopTool = useAtomValue(threadEnvironment.stopTool.permissionAtom(props.environmentId));
+  const [stopBusy, setStopBusy] = useState(false);
+  const wireItem = props.projectedItem.item;
   const item = fetched.item;
   const filePaths =
     item.type === "file_change" ? fileChangeInspectorPaths(item, props.workspaceRoot) : null;
@@ -422,6 +431,33 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       ) : null}
 
       {item.type === "command_execution" ? (
+        <>
+          {wireItem.type === "command_execution" && turnItemCanStopCommand(wireItem) ? (
+            <div className="flex justify-end">
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!canStopTool || stopBusy || wireItem.stopRequested}
+                aria-label={
+                  wireItem.stopRequested ? "Command stop requested" : `Stop ${wireItem.input}`
+                }
+                onClick={() => {
+                  setStopBusy(true);
+                  void stopTool({
+                    environmentId: props.environmentId,
+                    input: {
+                      type: "thread.tool.stop",
+                      commandId: CommandId.make(randomUUID()),
+                      threadId: props.projectedItem.sourceThreadId,
+                      itemId: props.projectedItem.sourceItemId,
+                    },
+                  }).finally(() => setStopBusy(false));
+                }}
+              >
+                {wireItem.stopRequested ? "Stop requested" : "Stop command"}
+              </Button>
+            </div>
+          ) : null}
         <ShellCommandBlock
           command={item.input}
           status={
@@ -451,6 +487,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
             </>
           )}
         </ShellCommandBlock>
+        </>
       ) : null}
 
       {item.type === "file_change" && filePaths ? (

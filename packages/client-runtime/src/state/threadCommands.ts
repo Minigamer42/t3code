@@ -17,6 +17,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg } from "gt-i18n";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 
 import { translatableMessage } from "../errors/translatable.ts";
 import { EnvironmentRpcUnavailableError, isLostTransportCause } from "../rpc/client.ts";
@@ -36,6 +37,7 @@ import {
   type InterruptThreadTurnInput,
   type StartThreadTurnInput,
   type UpdateThreadMetadataInput,
+  type StopThreadToolInput,
   archiveThread,
   closeGuestShare,
   resolveGuestMessage,
@@ -45,6 +47,7 @@ import {
   editQueuedRun,
   interruptThreadTurn,
   forkSideChat,
+  stopThreadTool,
   forkThreadFromRun,
   markThreadUnread,
   mergeThreadBack,
@@ -99,6 +102,7 @@ export type LoadEarlierThreadHistoryInput = {
   readonly runId?: RunId | null;
 };
 
+export type { StopThreadToolInput } from "../operations/commands.ts";
 export function createThreadEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<
     | EnvironmentRegistry
@@ -365,6 +369,13 @@ export function createThreadEnvironmentAtoms<R, E>(
     stopSession: threadCommand("stop-session", stopThreadSession),
     forkFromRun: threadCommand("fork-from-run", forkThreadFromRun, (input) => input.sourceThreadId),
     forkSideChat: threadCommand("fork-side-chat", forkSideChat, (input) => input.sourceThreadId),
+    stopTool: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:commands:thread:stop-tool",
+      tag: ORCHESTRATION_V2_WS_METHODS.stopTool,
+      execute: (input: StopThreadToolInput) => stopThreadTool(input),
+      scheduler,
+      concurrency,
+    }),
     mergeBack: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:merge-back",
       execute: mergeThreadBack,
