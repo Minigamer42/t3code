@@ -3478,10 +3478,11 @@ export const make = Effect.gen(function* () {
             label: `Generating ${terms.shortLabel} content...`,
           });
           const baseRangeRef = yield* resolveBaseRangeRef(cwd, baseRef);
-          const { rangeContext, policy, changeRequestTemplate, thread } = yield* Effect.all(
+          const { rangeContext, policy: stylePolicy, changeRequestTemplate, thread, repositoryChangeRequestInstructions } = yield* Effect.all(
             {
               rangeContext: gitCore.readRangeContext(cwd, baseRangeRef),
               policy: resolveStylePolicy(cwd, settings),
+              repositoryChangeRequestInstructions: readRepositoryInstructions(cwd, ".t3code/change-request.md"),
               changeRequestTemplate:
                 settings.style.followChangeRequestTemplates && provider.readChangeRequestTemplate
                   ? provider
@@ -3493,6 +3494,9 @@ export const make = Effect.gen(function* () {
             { concurrency: "unbounded" },
           );
           const { history: threadContext, producedBy } = thread;
+          const policy = repositoryChangeRequestInstructions
+            ? { ...stylePolicy, changeRequestInstructions: [stylePolicy.changeRequestInstructions, repositoryChangeRequestInstructions].filter((instructions): instructions is string => Boolean(instructions)).join("\n\n") }
+            : stylePolicy;
 
           return yield* textGeneration.generatePrContent({
             cwd,
