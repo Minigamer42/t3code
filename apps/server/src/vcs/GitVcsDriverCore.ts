@@ -6643,17 +6643,42 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           // A user-supplied message needs change detection, but no patch for generation.
           if (options?.includePatch === false) return { stagedSummary, stagedPatch: "" };
 
-          const stagedPatch = yield* readContextPatch(
+          const stagedPatch = yield* options?.binaryPatch
+            ? executeGit(
+            "GitVcsDriver.prepareCommitContext.stagedPatch",
+            cwd,
+            [
+              "-c",
+              "diff.relative=false",
+              "diff",
+              "--no-color",
+              "--no-ext-diff",
+              "--no-textconv",
+              "--cached",
+              "--patch",
+              "--minimal",
+              ...(options?.binaryPatch ? ["--binary", "--full-index"] : []),
+            ],
+            {
+              env,
+              maxOutputBytes: options?.maxOutputBytes ?? PREPARED_COMMIT_PATCH_MAX_OUTPUT_BYTES,
+              appendTruncationMarker: true,
+            },
+          ).pipe(Effect.map((result) => ({ ...result, stdout: collapseBinaryFormatPatches(result.stdout) })))
+            : readContextPatch(
             "GitVcsDriver.prepareCommitContext.stagedPatch",
             cwd,
             ["--cached"],
             PREPARED_COMMIT_PATCH_MAX_OUTPUT_BYTES,
             env,
-          );
+          ).pipe(Effect.map((stdout) => ({ stdout, stdoutTruncated: stdout.endsWith(OUTPUT_TRUNCATED_MARKER) })));
 
           return {
             stagedSummary,
-            stagedPatch,
+            stagedPatch: stagedPatch.stdoutTruncated
+              ? `${stagedPatch.stdout}${OUTPUT_TRUNCATED_MARKER}`
+              : stagedPatch.stdout,
+            stagedPatchTruncated: stagedPatch.stdoutTruncated,
           };
         }),
       ).pipe(
