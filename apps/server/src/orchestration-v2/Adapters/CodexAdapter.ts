@@ -4004,6 +4004,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 ? { toolNonExecutionKind: TOOL_STOPPED_AWAITING_APPROVAL }
                 : {}),
               input: tracked.command,
+              ...(tracked.processId === undefined ? {} : { processId: tracked.processId }),
               ...(tracked.aggregatedOutput === undefined
                 ? {}
                 : { output: tracked.aggregatedOutput }),
@@ -5580,6 +5581,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             ...(declined ? { toolNonExecutionKind: "declined" } : {}),
             type: "command_execution",
             input: item.command,
+            ...(item.processId == null ? {} : { processId: item.processId }),
             ...(output === null || output === undefined ? {} : { output }),
             ...(item.exitCode === null || item.exitCode === undefined
               ? {}
@@ -10837,6 +10839,20 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           programReplaced: Effect.suspend(() => programReplaced),
           // Dropping this connection's subscription lets the shared app-server
           // shut the native thread (and its MCP servers) down once it is idle.
+          terminateCommand: (input) =>
+            Effect.gen(function* () {
+              const nativeThreadId = yield* getNativeThreadId(input.providerThread);
+              yield* terminateBackgroundTerminal(nativeThreadId, input.processId);
+            }).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapterProtocolError({
+                    driver: CODEX_PROVIDER,
+                    detail: "Failed to stop a Codex background command.",
+                    cause: normalizeCodexCause(cause),
+                  }),
+              ),
+            ),
           unloadThread: Effect.fn("CodexAdapter.unloadThread")(
             function* (unloadInput) {
               const nativeThreadId = yield* getNativeThreadId(unloadInput.providerThread);

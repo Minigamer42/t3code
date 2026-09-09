@@ -1157,6 +1157,10 @@ export interface ProviderAdapterSessionRuntime {
   }) => Effect.Effect<void | ProviderAdapterSubagentOutcome, ProviderAdapterError>;
   /** Identifies a loaded native thread when multiple loads share the same app thread and session. */
   readonly listenerLoadId?: (thread: OrchestrationV2ProviderThread) => string | undefined;
+  readonly terminateCommand?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+    readonly processId: string;
+  }) => Effect.Effect<void, ProviderAdapterError>;
   readonly unloadThread?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     /** Wait for native unload before another runtime takes over this thread. */
