@@ -213,6 +213,7 @@ interface RunGitActionWithToastInput {
   expectedBranch?: string;
   statusOverride?: VcsStatusResult | null;
   featureBranch?: boolean;
+  featureBranchOnly?: boolean;
   filePaths?: string[];
   onFailed?: (createdBranch: string | undefined) => void;
 }
@@ -433,6 +434,7 @@ function GitActionItemIcon({
   icon: GitActionIconName;
   SourceControlIcon: ReturnType<typeof getSourceControlPresentation>["Icon"];
 }) {
+  if (icon === "branch") return <GitBranchPlusIcon />;
   if (icon === "commit") return <GitCommitIcon />;
   if (icon === "push") return <CloudUploadIcon />;
   return <SourceControlIcon />;
@@ -448,6 +450,7 @@ function GitQuickActionIcon({
   SourceControlIcon: ReturnType<typeof getSourceControlPresentation>["Icon"];
 }) {
   const messages = useMessages();
+  if (quickAction.kind === "create_branch") return <GitBranchPlusIcon className={className} />;
   if (quickAction.kind === "open_publish") return <CloudUploadIcon className={className} />;
   if (quickAction.kind === "run_pull") return <CloudDownloadIcon className={className} />;
   if (quickAction.kind === "open_push_dialog") return <CloudUploadIcon className={className} />;
@@ -1425,6 +1428,7 @@ function CheckoutGitActionsControl({
     expectedBranch,
     statusOverride,
     featureBranch = false,
+    featureBranchOnly = false,
     filePaths,
     onFailed,
   }: RunGitActionWithToastInput) {
@@ -1483,6 +1487,7 @@ function CheckoutGitActionsControl({
       ...(splitCommits ? { splitCommits: true } : {}),
       ...(featureBranch ? { featureBranch } : {}),
       ...(expectedBranch !== undefined ? { expectedBranch } : {}),
+      ...(featureBranchOnly ? { featureBranchOnly } : {}),
       ...(filePaths ? { filePaths } : {}),
       ...(owner?.threadId ? { threadId: owner.threadId } : {}),
       ...(owner?.projectId ? { projectId: owner.projectId } : {}),
@@ -1626,6 +1631,15 @@ function CheckoutGitActionsControl({
       setIsCommitDialogOpen(true);
       return;
     }
+    if (quickAction.kind === "create_branch") {
+      void runGitActionWithToast({
+        action: "commit",
+        featureBranch: true,
+        featureBranchOnly: true,
+        skipDefaultBranchPrompt: true,
+      });
+      return;
+    }
     if (quickAction.kind === "open_publish") {
       setIsPublishDialogOpen(true);
       return;
@@ -1688,6 +1702,15 @@ function CheckoutGitActionsControl({
 
   const openDialogForMenuItem = (item: GitActionMenuItem) => {
     if (item.disabled) return;
+    if (item.dialogAction === "create_branch") {
+      void runGitActionWithToast({
+        action: "commit",
+        featureBranch: true,
+        featureBranchOnly: true,
+        skipDefaultBranchPrompt: true,
+      });
+      return;
+    }
     if (item.dialogAction === "push") {
       if (requiresForcePushConfirmation(gitStatusForActions)) {
         setIsForcePushDialogOpen(true);
