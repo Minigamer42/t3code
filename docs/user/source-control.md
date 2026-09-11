@@ -80,4 +80,4 @@ Choose **Open issues** in the command palette and **Link to this thread** to tra
 
 ### Run a command after pushing
 
-Set `hooks.afterPush` in `.t3code/vcs.json` to a shell command to run after a successful push. It runs in the repository working directory. T3 waits for it and reports a non-zero exit as an action failure. Pull request creation runs concurrently with the hook; an up-to-date branch does not run it.
+Set `hooks.afterPush` in `.t3code/vcs.json` to a shell command, a list of shell commands, or a list of argv arrays to run after a successful push. Commands run in order and stop on failure. It runs in the repository working directory. T3 waits for it and reports a non-zero exit as an action failure. Pull request creation runs concurrently with the hook; an up-to-date branch does not run it.
