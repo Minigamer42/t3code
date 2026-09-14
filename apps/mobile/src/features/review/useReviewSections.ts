@@ -140,7 +140,7 @@ export function useReviewSections(input: {
     canReadFiles && enabled && environmentId !== undefined && gitCwd !== null
       ? reviewEnvironment.diffPreview({
           environmentId,
-          input: { cwd: gitCwd, sourceKind, ...whitespaceInput },
+          input: { ...(threadId ? { threadId } : {}), cwd: gitCwd, sourceKind, ...whitespaceInput },
         })
       : null;
   const repositoryStatus = useEnvironmentQuery(
@@ -275,7 +275,7 @@ export function useReviewSections(input: {
       for (const sourceKind of refreshedKinds) {
         reviewEnvironment.markDiffPreviewUserRefresh(atomRegistry, {
           environmentId,
-          input: { cwd: gitCwd, sourceKind, ...whitespaceInput },
+          input: { ...(threadId ? { threadId } : {}), cwd: gitCwd, sourceKind, ...whitespaceInput },
         });
       }
     }

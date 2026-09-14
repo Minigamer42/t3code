@@ -17,11 +17,13 @@ import type {
 } from "@t3tools/contracts/review";
 
 import { GIT_IGNORED_WHITESPACE } from "@t3tools/client-runtime/whitespace-changes";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { resolveFileDiffPath } from "./diffRendering";
 
 interface GitDiffFileContentsSource {
   readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
   readonly cwd: string;
   readonly sourceKind: ReviewDiffPreviewSourceKind;
   readonly baseRef: string | null;
@@ -166,6 +168,7 @@ export function createGitDiffFileContentsLoader<E>(
     const result = await getDiffFileContents({
       environmentId: source.environmentId,
       input: {
+        threadId: source.threadId,
         cwd: source.cwd,
         sourceKind: source.sourceKind,
         changeType,

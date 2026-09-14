@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { GitRefName, NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ThreadId, GitRefName, NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { GitCommandError } from "./git.ts";
 import { VcsError } from "./vcs.ts";
 
@@ -29,6 +29,7 @@ export type ReviewDiffFileInput = typeof ReviewDiffFileInput.Type;
 export const REVIEW_FILE_GROUP_LIMIT = 32;
 
 export const ReviewDiffPreviewInput = Schema.Struct({
+  threadId: Schema.optionalKey(ThreadId),
   cwd: NonBlankString,
   baseRef: Schema.optional(GitRefName),
   // A branch-range file read reuses its preview's merge base instead of resolving it again.
@@ -114,6 +115,7 @@ export const ReviewDiffPreviewSource = Schema.Struct({
 export type ReviewDiffPreviewSource = typeof ReviewDiffPreviewSource.Type;
 
 export const ReviewDiffFileContentsInput = Schema.Struct({
+  threadId: Schema.optionalKey(ThreadId),
   cwd: NonBlankString,
   sourceKind: ReviewDiffPreviewSourceKind,
   changeType: ReviewDiffChangeType,
