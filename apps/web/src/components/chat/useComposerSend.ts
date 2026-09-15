@@ -1721,6 +1721,9 @@ export function useComposerSend(input: ComposerSendInput) {
                       ...(baseBranchForWorktree === undefined
                         ? plainProjectBaseBranch && { plainProjectBaseBranch }
                         : { baseBranch: baseBranchForWorktree }),
+                      ...(draftThread?.worktreeName
+                        ? { worktreeName: draftThread.worktreeName }
+                        : {}),
                       ...(draftThread?.worktreeBranch
                         ? { branch: draftThread.worktreeBranch }
                         : {}),
