@@ -75,6 +75,8 @@ export interface BranchNameGenerationInput {
   projectId?: ProjectId | null | undefined;
   /** Limits the model's answer, and separately any wait for a provider update. Startup is not counted. */
   responseTimeout?: `${number} ${Duration.Unit}` | undefined;
+  /** Optional repository-specific instructions for generated branch names. */
+  policy?: TextGenerationPolicy | undefined;
 }
 
 export interface BranchNameGenerationResult {
