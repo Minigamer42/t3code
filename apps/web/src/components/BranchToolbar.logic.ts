@@ -283,6 +283,7 @@ export function resolveBranchTriggerLabel(
     resolvedActiveBranchIsRemote: boolean | null;
     startFromOrigin: boolean;
     worktreeBranch?: string | null;
+    reuseSelectedBranch?: boolean;
   },
   resolve: MessageResolver = mSource,
 ): string {
@@ -293,11 +294,15 @@ export function resolveBranchTriggerLabel(
     resolvedActiveBranchIsRemote,
     startFromOrigin,
     worktreeBranch,
+    reuseSelectedBranch,
   } = input;
   if (!resolvedActiveBranch) {
     return resolve(msg("Select ref"));
   }
   if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
+    if (reuseSelectedBranch && !startFromOrigin) {
+      return resolvedActiveBranch;
+    }
     const baseRef = startFromOrigin && resolvedActiveBranchIsRemote === false
       ? resolve(msg`${{ branch: resolvedActiveBranch }} (remote)`)
       : resolvedActiveBranch;
