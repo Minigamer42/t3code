@@ -150,6 +150,7 @@ export interface Preferences {
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
   readonly pullRequestNewestFirst?: boolean;
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
+  readonly gitFilesGroupByDirectory?: boolean;
   readonly liveActivitiesEnabled?: boolean;
   /** Push only approvals, questions and failures; finished turns stay quiet. */
   readonly notificationsOnlyWhenNeeded?: boolean;
@@ -291,6 +292,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
     pullRequestNewestFirst?: boolean;
     pullRequestMergeMethod?: PullRequestMergeMethod;
+    gitFilesGroupByDirectory?: boolean;
     liveActivitiesEnabled?: boolean;
     notificationsOnlyWhenNeeded?: boolean;
     themeId?: MobileThemeId;
@@ -395,6 +397,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.pullRequestMergeMethod = parsed.pullRequestMergeMethod;
   }
 
+  if (typeof parsed.gitFilesGroupByDirectory === "boolean") {
+    preferences.gitFilesGroupByDirectory = parsed.gitFilesGroupByDirectory;
+  }
   if (typeof parsed.liveActivitiesEnabled === "boolean") {
     preferences.liveActivitiesEnabled = parsed.liveActivitiesEnabled;
   }
