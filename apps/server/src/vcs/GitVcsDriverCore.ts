@@ -699,6 +699,27 @@ function pageRefSegments(input: {
   return { refs, nextCursor, totalCount };
 }
 
+function parseWorktrees(stdout: string) {
+  return stdout.split("\0\0").flatMap((record) => {
+    const fields = record.split("\0");
+    const worktree = fields.find((field) => field.startsWith("worktree "));
+    if (
+      worktree === undefined ||
+      fields.includes("bare") ||
+      fields.some((field) => field === "prunable" || field.startsWith("prunable "))
+    ) {
+      return [];
+    }
+    const branch = fields.find((field) => field.startsWith("branch refs/heads/"));
+    return [
+      {
+        path: worktree.slice("worktree ".length),
+        refName: branch?.slice("branch refs/heads/".length) ?? null,
+      },
+    ];
+  });
+}
+
 function parseWorktreeBranchPaths(stdout: string) {
   const worktreePaths = new Map<string, string>();
   const detachedPaths: string[] = [];
@@ -13307,6 +13328,30 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       }),
     );
 
+  const listWorktrees: GitVcsDriver.GitVcsDriver["Service"]["listWorktrees"] = Effect.fn(
+    "listWorktrees",
+  )(function* (input) {
+    const stdout = yield* runGitStdout("GitVcsDriver.listWorktrees", input.cwd, [
+      "worktree",
+      "list",
+      "--porcelain",
+      "-z",
+    ]);
+    const worktrees = yield* Effect.filter(
+      parseWorktrees(stdout).map((worktree) => ({
+        ...worktree,
+        path: path.normalize(path.resolve(input.cwd, worktree.path)),
+      })),
+      (worktree) =>
+        fileSystem.stat(worktree.path).pipe(
+          Effect.map((info) => info.type === "Directory"),
+          Effect.orElseSucceed(() => false),
+        ),
+      { concurrency: 16 },
+    );
+    return { worktrees };
+  });
+
   const listWorktreePaths: GitVcsDriver.GitVcsDriver["Service"]["listWorktreePaths"] = Effect.fn(
     "GitVcsDriver.listWorktreePaths",
   )(function* (cwd, include) {
@@ -13607,5 +13652,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     listWorktreePaths,
     readBranchWorktree,
     findWorktreePath,
+    listWorktrees,
   });
 });
