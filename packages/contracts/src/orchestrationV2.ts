@@ -69,6 +69,7 @@ import {
 } from "./checkpointDiff.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
+import { GenerationSpeedMeasurement } from "./usage.ts";
 import {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
@@ -1641,6 +1642,7 @@ export const OrchestrationV2ProviderTurn = Schema.Struct({
   promptDropped: Schema.optional(Schema.Literal(true)),
   /** True when the provider ran a command in place of the prompt, so pending history and files are still owed. */
   contextDeferred: Schema.optional(Schema.Literal(true)),
+  generationSpeed: Schema.optional(GenerationSpeedMeasurement),
 });
 export type OrchestrationV2ProviderTurn = typeof OrchestrationV2ProviderTurn.Type;
 

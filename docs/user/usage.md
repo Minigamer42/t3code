@@ -18,6 +18,13 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 
 Dates are inclusive UTC. Check `unpricedRecords` for missing prices and `accessRequests` for providers awaiting permission.
 
+**Tokens → Generation speed** shows estimated output tokens per second for new Codex and Claude
+responses, including thinking. It excludes tool execution, approvals, and waiting for generation
+to start. Each environment shows when tracking began; earlier turns have no speed measurement.
+Completed chat responses also show their generation speed. Expand the speed history to compare
+days, or hours in the past 24 hours.
+
+
 ## Custom model prices and filtering
 
 - **Custom prices & model mapping**: Open the environment dropdown on **Usage → Model prices** (or click **Set price** on an unpriced model) to set USD per million input/output/cache tokens, or set **Map to** to merge a preview/alias model ID into a target model's totals.

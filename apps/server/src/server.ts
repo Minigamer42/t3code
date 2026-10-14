@@ -1,3 +1,4 @@
+import * as GenerationSpeedHistory from "./usage/GenerationSpeedHistory.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import * as Random from "effect/Random";
@@ -369,6 +370,7 @@ const layerBackground = BackgroundPolicy.layer.pipe(
 );
 
 const layerUsage = UsageService.layer.pipe(
+  Layer.provide(GenerationSpeedHistory.layer),
   Layer.provide(
     Layer.mergeAll(
       AntigravityUsage.layer,

@@ -1,4 +1,5 @@
 import { useEnvironmentSymbol } from "../../state/environmentSymbol";
+import { GenerationSpeedStats } from "./GenerationSpeedStats";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
@@ -497,6 +498,7 @@ function UsageScreen(props: {
                             </View>
                           </SettingsSection>
                         ) : null}
+                        {metric === "tokens" ? <GenerationSpeedStats environments={selectedEnvironments} timeZone={window.timeZone} /> : null}
                       </UsageUpdating>
                     </>
                   )}

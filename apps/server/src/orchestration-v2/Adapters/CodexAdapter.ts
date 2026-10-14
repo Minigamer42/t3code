@@ -4,6 +4,11 @@ import {
   type CodexSteerState,
   type CodexSteerUpdate,
 } from "./CodexSteerReceipts.ts";
+import {
+  CodexGenerationSpeed,
+  generationSpeedMeasurement,
+} from "../../provider/GenerationSpeed.ts";
+import { pipe } from "effect/Function";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
 import {
@@ -1621,6 +1626,7 @@ interface ActiveCodexTurnContext extends CodexSteerState {
   readonly startedAt: DateTime.Utc;
   latestContextUsage?: ReturnType<typeof codexProviderTurnTokenUsage>;
   readonly compactionStartUsage: Map<string, { readonly usedTokens: number } | null>;
+  readonly generationSpeed: CodexGenerationSpeed;
   readonly runningWebSearchItems: Map<string, CodexWebSearchItem>;
   readonly runningFileChangeItems: Map<
     string,
@@ -3650,6 +3656,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             compactionStartUsage: new Map(),
             runningWebSearchItems: new Map(),
             runningFileChangeItems: new Map(),
+            generationSpeed: new CodexGenerationSpeed(),
           };
           const nativeThreadId = input.turnInput.providerThread.nativeThreadRef?.nativeId;
           const continuation =
@@ -4469,6 +4476,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               compactionStartUsage: new Map(),
               runningWebSearchItems: new Map(),
               runningFileChangeItems: new Map(),
+              generationSpeed: new CodexGenerationSpeed(),
             };
             beginTurnTokenUsage(activeContext);
             endSessionApprovalsOnModeChange(activeContext);
@@ -6589,11 +6597,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
 
         yield* client.handleServerNotification("thread/tokenUsage/updated", (payload) =>
           Effect.gen(function* () {
-            accumulateCodexTurnTokenUsage(
-              usageStateForThread(payload.threadId),
-              payload.turnId,
-              payload.tokenUsage,
-            );
+            const usageState = usageStateForThread(payload.threadId);
+            const previousOutput = usageState.byTurnId.get(payload.turnId)?.outputTokens ?? 0;
+            const previousReasoning = usageState.byTurnId.get(payload.turnId)?.reasoningTokens ?? 0;
+            accumulateCodexTurnTokenUsage(usageState, payload.turnId, payload.tokenUsage);
             const context = yield* awaitActiveTurn(payload.turnId);
             if (context === undefined) {
               return;
@@ -6603,6 +6610,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               DateTime.formatIso(yield* DateTime.now),
             );
             context.latestContextUsage = tokenUsage;
+            const accumulated = usageState.byTurnId.get(payload.turnId);
+            context.generationSpeed.completeResponse(
+              (accumulated?.outputTokens ?? 0) - previousOutput,
+              (accumulated?.reasoningTokens ?? 0) - previousReasoning,
+            );
+            const now = yield* DateTime.now;
             yield* emitProviderEvent({
               type: "provider_turn.updated",
               driver: CODEX_PROVIDER,
@@ -7072,6 +7085,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               return;
             }
 
+            if (payload.item.type !== "subAgentActivity" || payload.item.kind === "started") {
+              context.generationSpeed.startItem(payload.item.type, payload.startedAtMs);
+            }
             if (payload.item.type === "contextCompaction") {
               yield* emitCompactionItem(
                 context,
@@ -7270,6 +7286,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               return;
             }
             const { context, settled } = resolved;
+            if (!settled)
+              context.generationSpeed.completeItem(payload.item.type, payload.completedAtMs);
 
             // A non-streaming reply may carry its first text only on completion.
             if (
@@ -7605,6 +7623,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 decision: "accept",
               } satisfies CodexSchema.CommandExecutionRequestApprovalResponse;
             }
+            context.generationSpeed.pause(DateTime.toEpochMillis(yield* DateTime.now));
             const allowance = sessionAllowance(payload.threadId, context);
             if (allowance.has("command")) {
               return {
@@ -7681,6 +7700,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 payload,
               );
             }
+            context.generationSpeed.pause(DateTime.toEpochMillis(yield* DateTime.now));
             const allowance = sessionAllowance(payload.threadId, context);
             if (allowance.has("file-change")) {
               return {
@@ -7756,6 +7776,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 payload,
               );
             }
+            context.generationSpeed.pause(DateTime.toEpochMillis(yield* DateTime.now));
 
             const requestKind = providerRequestKindFromPermissions(payload.permissions);
             const artifacts = yield* buildApprovalRequestArtifacts({
@@ -8122,6 +8143,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 payload,
               );
             }
+            context.generationSpeed.pause(DateTime.toEpochMillis(yield* DateTime.now));
 
             const artifacts = yield* buildUserInputRequestArtifacts({
               context,
@@ -8781,6 +8803,15 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 startedAt: input.context.startedAt,
                 completedAt: input.completedAt,
                 ...(input.promptDropped === true ? { promptDropped: true } : {}),
+                ...(input.context.generationSpeed.summary() === undefined
+                  ? {}
+                  : {
+                      generationSpeed: generationSpeedMeasurement(
+                        input.context.generationSpeed.summary(),
+                        input.context.input.modelSelection,
+                        "codex",
+                      ),
+                    }),
                 turnTokenUsage: completeCodexTurnTokenUsage(
                   usageStateForThread(
                     input.context.providerThread.nativeThreadRef?.nativeId ??
@@ -9344,6 +9375,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             compactionStartUsage: new Map(),
             runningWebSearchItems: new Map(),
             runningFileChangeItems: new Map(),
+            generationSpeed: new CodexGenerationSpeed(),
           };
           const providerTurn = {
             id: context.providerTurnId,
