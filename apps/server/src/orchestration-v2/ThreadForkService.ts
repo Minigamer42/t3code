@@ -136,6 +136,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         titleRegeneration: null,
         lastTitleRegeneration: null,
         titleRenamed: input.createdBy === "agent" && input.title !== undefined,
+        titleRefreshMessageId: null,
         activeProviderThreadId: null,
         lineage: {
           parentThreadId: input.sourceProjection.thread.id,
