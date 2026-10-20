@@ -53,6 +53,14 @@ On web or desktop open **Diff** in the right panel. In the source picker choose 
 
 Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft comments stay local until submitted. **Load new commits** before submitting or merging if the branch changed. On mobile choose **Work on PR** to start a worktree on that branch.
 
+For stacked branches, T3 Code looks for the nearest published ancestor branch with an open
+review and generates the title and description from only the changes above it. The review
+still targets your usual base branch, such as `development`; its full diff on the hosting
+service is still measured against that target. If equally close branches have open reviews,
+choose the description comparison branch with
+`git config branch.<your-branch>.t3-description-base <parent-branch>`.
+This setting affects generated text only. Existing reviews keep their target and description.
+
 - Enable **Settings → Source control & issues → Review guides**, then **Guide → Write guide** for a Claude or Codex walkthrough. Use **Rewrite guide** after pushes.
 - To route PRs through another machine signed into the same account, enable **Settings → Environments → Pull request sharing** (**Pull request routing** on mobile) on both. Grant **Read and act** only to machines you control.
 
