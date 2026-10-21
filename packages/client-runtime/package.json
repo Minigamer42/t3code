@@ -351,7 +351,8 @@
     "./composer-editor/attachment-insertion": "./src/composerEditor/attachmentInsertion.ts",
     "./composer-editor/markdown-math": "./src/composerEditor/markdownMath.ts",
     "./commit-file-tree": "./src/commitFileTree.ts",
-    "./generation-speed": "./src/generationSpeed.ts"
+    "./generation-speed": "./src/generationSpeed.ts",
+    "./assistant-message": "./src/assistantMessage.ts"
   },
   "dependencies": {
     "@pierre/diffs": "catalog:",
