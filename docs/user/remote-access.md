@@ -102,3 +102,7 @@ Enable **Settings → Labs → Guest links** and T3 Connect on the online host. 
 Sign in to Connect on the phone and each host. Direct pairing alone doesn't deliver push alerts. Enable **Settings → Sharing & access → Publish agent activity** on each host (shares titles, models and status with the relay) and **Settings → Notifications → Device Notifications** on the phone.
 
 Ordinary alerts are muted in the foreground. Android needs Google Play services. Reopen after a force-stop and check system **Agent alerts**. Enable **Live Activity Updates** on iOS, **Agent Live Updates** on Android 16+ or **Ongoing Agent Activity** on older Android.
+
+See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) for step-by-step connection diagnostics, and [Outside agents](./outside-agents.md) for MCP connections.
+
+In a locally hosted browser, use **Sign in to T3 Connect** in the Settings sidebar to connect your account and add another computer from **Settings → Connections**. This signs in the browser; remote access to the local host is configured separately.

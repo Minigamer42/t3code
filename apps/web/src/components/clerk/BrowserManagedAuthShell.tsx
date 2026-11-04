@@ -1,3 +1,5 @@
+import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+import { ClerkConnectAuthProvider } from "./ClerkConnectAuthProvider";
 import { ClerkProvider } from "@clerk/react";
 import { clerkJSScriptUrl, clerkUIScriptUrl } from "@clerk/react/internal";
 import type { ReactNode } from "react";
@@ -17,8 +19,12 @@ export default function BrowserManagedAuthShell({
   preloadClerkScript(clerkJSScriptUrl({ publishableKey }));
   preloadClerkScript(clerkUIScriptUrl({ publishableKey }));
   return (
-    <ClerkProvider appearance={clerkAppearance} publishableKey={publishableKey}>
-      <ManagedRelayAuthProvider>{children}</ManagedRelayAuthProvider>
-    </ClerkProvider>
+    <AppAtomRegistryProvider>
+      <ClerkProvider appearance={clerkAppearance} publishableKey={publishableKey}>
+        <ClerkConnectAuthProvider>
+          <ManagedRelayAuthProvider>{children}</ManagedRelayAuthProvider>
+        </ClerkConnectAuthProvider>
+      </ClerkProvider>
+    </AppAtomRegistryProvider>
   );
 }

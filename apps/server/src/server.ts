@@ -1,4 +1,5 @@
 import * as GenerationSpeedHistory from "./usage/GenerationSpeedHistory.ts";
+import * as BrowserAuth from "./cloud/BrowserAuth.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import * as Random from "effect/Random";
@@ -994,6 +995,10 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
 );
 
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
+  Layer.provideMerge(BrowserAuth.layer),
+  // Misc.
+  // Usage reads provider history through the ProviderHost, which needs the
+  // background policy below it.
   Layer.provideMerge(layerUsage),
   Layer.provideMerge(layerBackground),
   // The same layer the event sink uses; memoized, subscriptions and batch ranking share it.
