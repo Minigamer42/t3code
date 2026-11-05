@@ -1,5 +1,6 @@
 import { mSource, useGT, useMessages, select } from "gt-react-native";
 
+import { useThreadWorkspaceMenu } from "./use-thread-workspace-menu";
 import * as Dialog from "../../components/ui/Dialog";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
@@ -73,6 +74,10 @@ export type ThreadGitControlsProps = ThreadGitMenuProps & {
 };
 
 function useThreadGitControlModel(props: ThreadGitMenuProps) {
+  const workspaceMenu = useThreadWorkspaceMenu(
+    EnvironmentId.make(String(props.environmentId)),
+    ThreadId.make(String(props.threadId)),
+  );
   const navigation = useNavigation();
   const gt = useGT();
   const messages = useMessages();
@@ -299,6 +304,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
   };
 
   return {
+    workspaceMenu,
     currentBranchLabel,
     isRepo,
     linkedPullRequests,
@@ -374,6 +380,7 @@ export function useThreadGitMenuDefinition(props: ThreadGitMenuProps): AppBarMen
     icon: "point.topleft.down.curvedto.point.bottomright.up",
     separateBackground: false,
     items: [
+      model.workspaceMenu,
       ...(repositoriesOnly
         ? // A worktree thread of such a folder still has a branch: its repositories are on it.
           props.currentBranch === null

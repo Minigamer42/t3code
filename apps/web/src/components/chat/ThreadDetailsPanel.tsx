@@ -2,6 +2,7 @@ import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/base
 import type { EditorId } from "@t3tools/contracts/editor";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import type { ProjectScript } from "@t3tools/contracts/project";
+import { ThreadWorkspaceControl } from "./ThreadWorkspaceControl";
 
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -239,11 +240,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             />
           ) : null,
           workspace: show.workspace ? (
-            <BranchToolbar
-              {...runContextProps}
-              panelSection="workspace"
-              machineRowHidden={!show.environment}
-            />
+            <>
+              {!props.draftId ? <ThreadWorkspaceControl environmentId={props.environmentId} threadId={props.threadId} /> : null}
+              <BranchToolbar {...runContextProps} panelSection="workspace" machineRowHidden={!show.environment} />
+            </>
           ) : null,
           openIn: show.openIn ? (
             <OpenInPicker
