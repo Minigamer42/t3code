@@ -20,6 +20,18 @@ Choose **Move to project…** on an idle thread. The conversation and link follo
 
 For a missing workspace, restore it and choose **Check again**, **Choose folder** for a worktree, or **Continue without project** for an empty folder. **Change project folder** affects every thread using that project folder.
 
+## Change an existing thread's workspace
+
+On web and desktop, open thread details and use **Change workspace** to choose a
+project or an existing worktree in the same environment. On mobile, use **Change
+workspace** in the Git menu; load the worktrees, then reopen the menu to choose one.
+Add a newly created folder as a project before selecting it. Use the branch picker
+or Git inspector to change branches in the selected checkout.
+
+Stop the current turn and cancel queued turns before switching. The conversation
+stays in the same thread, and the next turn runs in the selected workspace.
+Changing projects starts from that project's checkout. Files stay where they are.
+
 ## Find and organize work
 
 - Search by title, branch, PR, project or message with `Cmd/Ctrl+K` or mobile thread search. Quote an exact phrase. Missing results? On web or desktop check **Projects → All environments** beside Search. Drag the left window edge to restore a hidden sidebar.
