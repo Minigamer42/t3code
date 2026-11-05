@@ -3939,6 +3939,8 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("thread.metadata.update"),
     commandId: CommandId,
     threadId: ThreadId,
+    /** Move the thread to another project in this environment. Resets its checkout by default. */
+    projectId: Schema.optional(ProjectId),
     title: Schema.optional(TrimmedNonEmptyString),
     regenerateTitle: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.NullOr(GitRefName)),
@@ -3946,7 +3948,9 @@ export const OrchestrationV2Command = Schema.Union([
     expectedWorktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
     expectedBranch: Schema.optional(Schema.NullOr(GitRefName)),
     /** Resume this run's task in the same commit as the workspace change. */
-    continuation: Schema.optional(Schema.Struct({ messageId: MessageId, resumeRunId: RunId })),
+    continuation: Schema.optional(Schema.Struct({ messageId: MessageId, resumeRunId: RunId, text: Schema.optional(Schema.String) })),
+    /** Require an idle thread for an explicit workspace selection. */
+    expectedIdle: Schema.optional(Schema.Boolean),
     /** Reject unless no message or run has landed on this thread. */
     expectedEmpty: Schema.optional(Schema.Boolean),
     limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecoveryUpdate)),
