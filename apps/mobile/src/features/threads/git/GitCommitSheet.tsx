@@ -183,10 +183,12 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
   const workflowUnavailable =
     selectedThread?.id !== props.route.params.threadId ||
     selectedThread?.environmentId !== props.route.params.environmentId ||
-    !commitStatus?.refName ||
+    !commitStatus?.isRepo ||
     (workflowScope === "working_tree"
       ? noneSelected
-      : isDefaultRef || commitStatus?.hasWorkingTreeChanges !== false);
+      : !commitStatus?.refName ||
+        isDefaultRef ||
+        commitStatus?.hasWorkingTreeChanges !== false);
   const runWorkflow = async () => {
     if (
       !selectedThread ||
@@ -194,7 +196,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
       !canStartWorkflow ||
       submittedWorkflow.current ||
       workflowUnavailable ||
-      !commitStatus?.refName
+      !commitStatus
     )
       return;
     const payload = {
@@ -318,6 +320,11 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
                   </Text>
                 </Pressable>
               ))}
+              {workflowScope === "working_tree" && gitStatus.data?.refName === null && (
+                <Text className="text-foreground-secondary text-sm">
+                  Commits will be created on detached HEAD. Any paused rebase will stay paused.
+                </Text>
+              )}
               {workflowScope === "branch" && (
                 <>
                   <TextInput
