@@ -5511,9 +5511,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   ) {
     if (untrackedPaths.length === 0) return [];
 
-    const repositoryRelativePaths = untrackedPaths.map((untrackedPath) =>
-      path.relative(repositoryRoot, path.resolve(cwd, untrackedPath)).replaceAll("\\", "/"),
-    );
+    const repositoryRelativePaths = untrackedPaths.map((untrackedPath) => untrackedPath);
 
     return yield* Effect.scoped(
       Effect.gen(function* () {
@@ -5545,7 +5543,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         );
         const entries = parseNoIndexNumstatEntries(result.stdout).map((entry) => ({
           ...entry,
-          path: path.relative(cwd, path.resolve(repositoryRoot, entry.path)).replaceAll("\\", "/"),
+          path: entry.path,
         }));
         return untrackedPaths.map((untrackedPath) => {
           const normalizedPath = untrackedPath.endsWith("/")
@@ -13520,7 +13518,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     statusDetails,
     readNonDefaultBranch,
     statusDetailsLocal,
-    resolveBaseRef: (cwd, branch) => resolveBaseBranchForNoUpstream(cwd, branch),
+    resolveBaseRef: Effect.fn("GitVcsDriver.resolveBaseRef")((cwd, branch) =>
+      resolveBaseBranchForNoUpstream(cwd, branch).pipe(Effect.map((base) => base?.baseRef ?? null)),
+    ),
     statusDetailsRemote,
     readStatusPoll,
     readStatusRefreshRefs: Effect.fnUntraced(function* (cwd) {
