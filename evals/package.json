@@ -13,7 +13,8 @@
     "prompt-suggestions": "node prompt-suggestions/run.ts",
     "voice-cleanup": "node --env-file-if-exists=../.env voice-cleanup/run.ts",
     "test-signal": "node --env-file-if-exists=../.env test-signal/run.ts",
-    "workflow-authoring": "node --env-file-if-exists=../.env workflow-authoring/run.ts"
+    "workflow-authoring": "node --env-file-if-exists=../.env workflow-authoring/run.ts",
+    "commit-workflow": "node --env-file-if-exists=../.env commit-workflow/run.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
