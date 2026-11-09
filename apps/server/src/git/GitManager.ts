@@ -119,6 +119,7 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import type { WithLocalChanges } from "../workspace/workspaceLease.ts";
 import { runLogicalCommitWorkflow } from "./LogicalCommitWorkflow.ts";
+import { readChangeRequestContext } from "./ChangeRequestContext.ts";
 
 export interface GitActionProgressReporter {
   readonly publish: (event: GitActionProgressEvent) => Effect.Effect<void, never>;
@@ -3630,6 +3631,12 @@ export const make = Effect.gen(function* () {
           }
         : stylePolicy;
     const { history: threadContext, producedBy } = thread;
+    const additionalContext = yield* readChangeRequestContext({ cwd, baseBranch, headBranch }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(VcsProcess.VcsProcess, vcsProcess),
+      Effect.provideService(VcsProjectConfig.VcsProjectConfig, vcsProjectConfig),
+    );
     return yield* textGeneration.generatePrContent({
       cwd,
       baseBranch,
@@ -3641,6 +3648,7 @@ export const make = Effect.gen(function* () {
       ...(policy ? { policy } : {}),
       ...(threadContext ? { threadContext } : {}),
       producedBy,
+      additionalContext,
       modelSelection: settings.modelSelection,
       projectId: settings.projectId,
     });
