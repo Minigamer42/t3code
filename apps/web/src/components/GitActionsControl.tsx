@@ -1082,7 +1082,7 @@ function CheckoutGitActionsControl({
   const canCreateFeatureBranch = canWriteSourceControl && (branchFollower?.canFollow() ?? true);
   const [isCommitDialogOpen, setIsCommitDialogOpen] = useState(false);
   const [isRefreshingQuickAction, setIsRefreshingQuickAction] = useState(false);
-  const [commitMode, setCommitMode] = useState("single");
+  const [commitMode, setCommitMode] = useState("logical");
   const [dialogCommitMessage, setDialogCommitMessage] = useState("");
   const [excludedFiles, setExcludedFiles] = useState<ReadonlySet<string>>(new Set());
   const failedCommitKey = JSON.stringify([activeEnvironmentId, gitCwd]);
@@ -1625,6 +1625,7 @@ function CheckoutGitActionsControl({
     if (refreshedQuickAction.kind === "open_commit_dialog") {
       setExcludedFiles(new Set());
       setIsEditingFiles(false);
+      setCommitMode("logical");
       setIsCommitDialogOpen(true);
       return;
     }
@@ -1742,6 +1743,7 @@ function CheckoutGitActionsControl({
       );
     }
     setIsEditingFiles(false);
+    setCommitMode("logical");
     setIsCommitDialogOpen(true);
   };
 
