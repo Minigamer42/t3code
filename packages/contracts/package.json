@@ -93,7 +93,9 @@
     "./worktreeMcp": "./src/worktreeMcp.ts",
     "./worktreeSetup": "./src/worktreeSetup.ts",
     "./wrapped": "./src/wrapped.ts",
-    "./gitCommitWorkflow": "./src/gitCommitWorkflow.ts"
+    "./gitCommitWorkflow": "./src/gitCommitWorkflow.ts",
+    "./gitStack": "./src/gitStack.ts",
+    "./gitWorkflowProgress": "./src/gitWorkflowProgress.ts"
   },
   "dependencies": {
     "effect": "catalog:"

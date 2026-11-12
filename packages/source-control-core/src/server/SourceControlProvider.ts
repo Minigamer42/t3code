@@ -247,6 +247,11 @@ export class SourceControlProvider extends Context.Service<
       readonly context?: SourceControlProviderContext;
       readonly reference: string;
     }) => Effect.Effect<ChangeRequest, SourceControlProviderError>;
+    readonly retargetChangeRequest?: (input: {
+      readonly cwd: string;
+      readonly reference: string;
+      readonly baseBranch: string;
+    }) => Effect.Effect<void, SourceControlProviderError>;
     /** Returns the change request as the host's reply describes it, or void when the reply lacks it. */
     readonly createChangeRequest: (input: {
       readonly cwd: string;
