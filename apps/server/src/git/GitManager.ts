@@ -5604,25 +5604,12 @@ export const make = Effect.gen(function* () {
         detail: `${branch ?? "The starting commit"} is no longer checked out at ${cwd}. Nothing was changed.`,
       });
     }
-    if (startPoint !== null) {
-      yield* gitCore.createRef({
-        cwd,
-        refName: resolvedBranch,
-        startPoint,
-      });
-    }
-    const checkout =
-      startPoint === null
-        ? gitCore
-            .execute({
-              operation: "GitManager.runFeatureBranchStep.unbornCheckout",
-              cwd,
-              args: ["checkout", "-b", resolvedBranch, "--"],
-              timeoutMs: null,
-            })
-            .pipe(Effect.asVoid)
-        : Effect.scoped(gitCore.switchRef({ cwd, refName: resolvedBranch })).pipe(Effect.asVoid);
-    yield* checkout.pipe(
+    yield* Effect.scoped(gitCore.createRef({
+      cwd,
+      refName: resolvedBranch,
+      switchRef: true,
+      ...(startPoint !== null ? { startPoint } : {}),
+    })).pipe(
       Effect.tap(() => recordCheckout(resolvedBranch)),
       // A failing post-checkout hook can leave HEAD on the new branch.
       Effect.tapError(() =>
