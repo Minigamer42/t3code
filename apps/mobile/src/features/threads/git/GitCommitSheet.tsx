@@ -293,6 +293,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
     let checkedOutBranch: string | undefined;
     const result = await gitActions.onRunSelectedThreadGitAction({
       action: "commit",
+      splitCommits: false,
       featureBranch,
       ...(commitMessage ? { commitMessage } : {}),
       ...(commitStatus?.refName ? { expectedBranch: commitStatus.refName } : {}),

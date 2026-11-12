@@ -3610,6 +3610,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const result = yield* runStackedAction(manager, {
         cwd: repoDir,
         action: "commit",
+        splitCommits: false,
       });
 
       expect(result.branch.status).toBe("skipped_not_requested");
@@ -3695,7 +3696,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           },
         },
       });
-      yield* runStackedAction(manager, { cwd: repoDir, action: "commit" });
+      yield* runStackedAction(manager, { cwd: repoDir, action: "commit", splitCommits: false });
 
       expect(generatedPolicy).toMatchObject({
         commitInstructions: "Use a direct tone.\n\nPrefix commits with the affected package.",
@@ -3714,6 +3715,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         cwd: repoDir,
         action: "commit",
         commitMessage: "Fix the parser\n\n    parse(input)\n    render(output)",
+        splitCommits: false,
       });
 
       expect((yield* runGit(repoDir, ["log", "-1", "--pretty=%B"])).stdout.trimEnd()).toBe(
@@ -3798,6 +3800,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         actionId: "test-project-action-settings",
         cwd: repoDir,
         action: "commit",
+        splitCommits: false,
         projectId,
       });
 
@@ -3840,6 +3843,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         const result = yield* runStackedAction(manager, {
           cwd: repoDir,
           action: "commit",
+          splitCommits: false,
           ...(filePaths ? { filePaths } : {}),
         }).pipe(Effect.result);
         expect(Result.isFailure(result)).toBe(true);
@@ -3863,6 +3867,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const result = yield* runStackedAction(manager, {
         cwd: repoDir,
         action: "commit",
+        splitCommits: false,
         filePaths: ["a.txt"],
       });
 
@@ -3887,8 +3892,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     { action: "commit_push", mode: "clean" },
     { action: "commit_push", mode: "single" },
     { action: "commit_push", mode: "custom" },
+    { action: "commit", mode: "logical" },
+    { action: "commit", mode: "failed-plan" },
+    { action: "commit", mode: "clean" },
     { action: "commit", mode: "single" },
-  ] as const)("uses logical commits for implicit publishing: $action / $mode", ({ action, mode }) =>
+    { action: "commit", mode: "custom" },
+  ] as const)("uses logical commits by default: $action / $mode", ({ action, mode }) =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("t3code-publish-logical-");
       yield* initRepo(repoDir);
@@ -3939,7 +3948,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         {
           cwd: repoDir,
           action,
-          ...(mode === "single" && action !== "commit" ? { splitCommits: false } : {}),
+          ...(mode === "single" ? { splitCommits: false } : {}),
           ...(mode === "custom" ? { commitMessage: "Chosen message" } : {}),
         },
         {
