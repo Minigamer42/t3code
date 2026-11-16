@@ -10,6 +10,7 @@ import {
   fileChangeOperation,
   mergeToolActivityData,
   truncatedCommandNotificationPrefix,
+  dynamicToolSurface,
 } from "./toolActivity.ts";
 
 describe("toolActivity", () => {

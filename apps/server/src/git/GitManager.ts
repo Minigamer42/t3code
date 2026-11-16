@@ -3486,6 +3486,7 @@ export const make = Effect.gen(function* () {
     cwd: string,
     status: { branch: string; upstreamRef: string | null; hasUpstream: boolean },
     changeRequestLabel: string,
+    stackParent?: string,
   ) {
     const target = yield* gitCore.resolvePushTarget(cwd, status);
     if (!target) return;
@@ -3495,12 +3496,9 @@ export const make = Effect.gen(function* () {
       remoteName: target.remoteName,
     });
     if (headContext.isCrossRepository) return;
-    const { baseBranch } = yield* resolvePrBase(
-      cwd,
-      status.branch,
-      status.upstreamRef,
-      headContext,
-    );
+    const baseBranch =
+      stackParent ??
+      (yield* resolvePrBase(cwd, status.branch, status.upstreamRef, headContext)).baseBranch;
     if (baseBranch !== target.branchName) return;
     if (yield* findOpenPr(cwd, headContext)) return;
     return yield* new GitManagerError({
@@ -3650,7 +3648,19 @@ export const make = Effect.gen(function* () {
       if (boundary.baseRef)
         request = { ...request, scope: { ...request.scope, baseRef: boundary.baseRef } };
     }
+    const { projectId } = yield* projectSettingsFor(request).pipe(
+      Effect.mapError(
+        (cause) =>
+          new GitManagerError({
+            operation: "runCommitWorkflow",
+            cwd: request.cwd,
+            detail: "Failed to get project settings.",
+            cause,
+          }),
+      ),
+    );
     const result = yield* performCommitWorkflow(request, {
+      projectId,
       modelSelection: input.modelSelection,
       style: input.style,
     });
@@ -3703,15 +3713,9 @@ export const make = Effect.gen(function* () {
     localBranch = headBranch,
   ) {
     const provider = yield* sourceControlProvider(cwd);
-    const descriptionBaseBranch =
-      refs ? baseBranch : (yield* resolveDescriptionBaseBranch(cwd, localBranch, baseBranch)) ?? baseBranch;
     const baseRangeRef = refs?.base ?? (yield* resolveBaseRangeRef(cwd, baseRef ?? baseBranch));
-    const descriptionRangeRef =
-      descriptionBaseBranch === baseBranch
-        ? baseRangeRef
-        : yield* resolveBaseRangeRef(cwd, descriptionBaseBranch);
     const { rangeContext, stylePolicy, repositoryChangeRequestInstructions, changeRequestTemplate, thread } = yield* Effect.all({
-      rangeContext: gitCore.readRangeContext(cwd, descriptionRangeRef, refs?.head),
+      rangeContext: gitCore.readRangeContext(cwd, baseRangeRef, refs?.head),
       stylePolicy: resolveStylePolicy(cwd, settings),
       repositoryChangeRequestInstructions: readRepositoryInstructions(cwd, ".t3code/change-request.md"),
       changeRequestTemplate: settings.style.followChangeRequestTemplates && provider.readChangeRequestTemplate
@@ -3719,18 +3723,13 @@ export const make = Effect.gen(function* () {
         : Effect.undefined,
       thread: readThreadContext(threadId),
     }, { concurrency: "unbounded" });
-    const descriptionScopeInstructions =
-      descriptionBaseBranch !== baseBranch
-        ? `This change request targets ${baseBranch}. Describe only the supplied commits and diff above ${descriptionBaseBranch}; earlier changes belong to a separate review.`
-        : undefined;
     const policy =
-      repositoryChangeRequestInstructions || descriptionScopeInstructions
+      repositoryChangeRequestInstructions
         ? {
             ...stylePolicy,
             changeRequestInstructions: [
               stylePolicy.changeRequestInstructions,
               repositoryChangeRequestInstructions,
-              descriptionScopeInstructions,
             ]
               .filter((instructions): instructions is string => Boolean(instructions))
               .join("\n\n"),
@@ -5901,6 +5900,7 @@ export const make = Effect.gen(function* () {
               providers,
               projectId,
             ),
+            projectId,
             style: settings.sourceControlWritingStyle,
           })),
         ),
@@ -5959,7 +5959,11 @@ export const make = Effect.gen(function* () {
             ...(policy ? { policy } : {}),
             modelSelection: settings.modelSelection,
           })
-          .pipe(Effect.map(sanitizeCommitMessage));
+          .pipe(
+            Effect.map((result) =>
+              sanitizeCommitMessage(result, policy?.kind === "conventional_commits"),
+            ),
+          );
         messages.set(commit.sha, {
           message: formatCommitMessage(generated.subject, generated.body),
           subject: generated.subject,
@@ -6188,6 +6192,7 @@ export const make = Effect.gen(function* () {
             providers,
             input.projectId,
           ),
+          projectId: input.projectId,
           style: resolved.settings.sourceControlWritingStyle,
         },
         input.cwd,
@@ -6511,7 +6516,8 @@ export const make = Effect.gen(function* () {
 
         const currentBranch = branchStep.name ?? initialStatus.branch;
         const commitAction = wantsCommit && isCommitAction(input.action) ? input.action : null;
-        const changeRequestTerms = wantsPr || maintainStack ? yield* changeRequestTermsFor(input.cwd) : null;
+        const changeRequestTerms =
+          wantsPr || maintainStack ? yield* changeRequestTermsFor(input.cwd) : null;
         // A stale or missing origin/HEAD hides the default branch from status, so check here
         // before anything is committed or pushed to it.
         if (changeRequestTerms && !input.featureBranch && initialStatus.branch) {
@@ -6519,6 +6525,7 @@ export const make = Effect.gen(function* () {
             input.cwd,
             { ...initialStatus, branch: initialStatus.branch },
             changeRequestTerms.shortLabelWithArticle,
+            maintainStack ? localStack.layers[layerIndex]?.parent : undefined,
           );
         }
 

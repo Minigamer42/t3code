@@ -75,7 +75,7 @@ describe("fallbackTextGenerationModelSelection", () => {
     };
     const fallback = fallbackTextGenerationModelSelection(
       providerInstances,
-      (instanceId) => instanceId === configured,
+      (instanceId) => instanceId === configured || instanceId === "codex",
     );
     expect(fallback).toEqual({ instanceId: configured, model: "claude-haiku-5-5" });
   });

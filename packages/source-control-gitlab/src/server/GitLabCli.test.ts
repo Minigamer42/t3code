@@ -389,7 +389,9 @@ layer("GitLabCli.layer", (it) => {
         title: "Fix remote flow",
         bodyFile,
       });
-      expect(mockedRun).toHaveBeenCalledExactlyOnceWith(
+      expect(mockedRun).toHaveBeenCalledTimes(2);
+      expect(mockedRun).toHaveBeenNthCalledWith(
+        2,
         expect.objectContaining({
           args: [
             "api",
