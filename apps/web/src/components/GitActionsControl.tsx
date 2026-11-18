@@ -1254,6 +1254,11 @@ function CheckoutGitActionsControl({
       : null,
   );
   const workflow = workflowQuery.data;
+  const stackQuery = useEnvironmentQuery(
+    activeEnvironmentId && gitCwd
+      ? gitEnvironment.stackStatus({ environmentId: activeEnvironmentId, input: { cwd: gitCwd } })
+      : null,
+  );
   const isSourceControlActionRunning = useSourceControlActionRunning(
     sourceControlScope,
     RUNNING_SOURCE_CONTROL_ACTIONS,
@@ -1263,6 +1268,7 @@ function CheckoutGitActionsControl({
   const availableRegenerateCandidates = resolveRegeneratePullRequestCandidates(
     gitStatusForActions,
     regenerationThread,
+    stackQuery.data,
   );
   const runRegenerateDescriptions = async (
     candidates: ReadonlyArray<RegeneratePullRequestCandidate>,
@@ -1339,11 +1345,6 @@ function CheckoutGitActionsControl({
   };
   const isDefaultRef = gitStatusForActions?.isDefaultRef ?? false;
 
-  const stackQuery = useEnvironmentQuery(
-    activeEnvironmentId && gitCwd
-      ? gitEnvironment.stackStatus({ environmentId: activeEnvironmentId, input: { cwd: gitCwd } })
-      : null,
-  );
   const gitActionMenuItems = buildMenuItems(
     gitStatusForActions,
     isGitActionRunning,
