@@ -5,6 +5,8 @@ import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
+import { GitActionRow } from "./GitActionRow";
+import { GitActionContextDialog } from "./GitActionContextDialog";
 import { GitWorkflowProgressView } from "./GitWorkflowProgressView";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -193,6 +195,7 @@ interface PendingDefaultBranchAction {
   branchName: string;
   includesCommit: boolean;
   commitMessage?: string;
+  instructions?: string;
   onConfirmed?: () => void;
   filePaths?: string[];
 }
@@ -202,6 +205,7 @@ interface RunGitActionWithToastInput {
   action: GitStackedAction;
   forceWithLease?: boolean;
   commitMessage?: string;
+  instructions?: string;
   onConfirmed?: () => void;
   skipDefaultBranchPrompt?: boolean;
   expectedBranch?: string;
@@ -1088,6 +1092,8 @@ function CheckoutGitActionsControl({
   const [isRewriteCommitsDialogOpen, setIsRewriteCommitsDialogOpen] = useState(false);
   const isRegeneratingDescription = vcsActionState.isRunning && vcsActionState.operation === "regenerate_change_request";
   const regenerateScopeKey = JSON.stringify([activeEnvironmentId, gitCwd, activeThreadRef?.threadId]);
+  const [contextAction, setContextAction] = useState<GitActionMenuItem | null>(null);
+  const [dialogInstructions, setDialogInstructions] = useState("");
   const [regenerateSelection, setRegenerateSelection] = useState<{
     readonly scopeKey: string;
     readonly candidates: ReadonlyArray<RegeneratePullRequestCandidate>;
@@ -1260,6 +1266,7 @@ function CheckoutGitActionsControl({
   );
   const runRegenerateDescriptions = async (
     candidates: ReadonlyArray<RegeneratePullRequestCandidate>,
+    instructions?: string,
   ) => {
     if (
       !activeEnvironmentId ||
@@ -1285,6 +1292,7 @@ function CheckoutGitActionsControl({
           cwd: gitCwd,
           projectId,
           reference: candidate.url,
+          ...(instructions ? { instructions } : {}),
           ...(owner?.threadId ? { threadId: owner.threadId } : {}),
         },
       });
@@ -1413,6 +1421,7 @@ function CheckoutGitActionsControl({
     action,
     forceWithLease = false,
     commitMessage,
+    instructions,
     onConfirmed,
     skipDefaultBranchPrompt = false,
     expectedBranch,
@@ -1453,6 +1462,7 @@ function CheckoutGitActionsControl({
         branchName: actionBranch,
         includesCommit,
         ...(commitMessage ? { commitMessage } : {}),
+        ...(instructions ? { instructions } : {}),
         ...(onConfirmed ? { onConfirmed } : {}),
         ...(filePaths ? { filePaths } : {}),
       });
@@ -1474,6 +1484,7 @@ function CheckoutGitActionsControl({
       action,
       ...(forceWithLease ? { forceWithLease: true } : {}),
       ...(commitMessage ? { commitMessage } : {}),
+      ...(instructions ? { instructions } : {}),
       ...(featureBranch ? { featureBranch } : {}),
       ...(expectedBranch !== undefined ? { expectedBranch } : {}),
       ...(filePaths ? { filePaths } : {}),
@@ -1558,12 +1569,13 @@ function CheckoutGitActionsControl({
     if (!pendingDefaultBranchAction || !canWriteSourceControl) return;
     if (featureBranch && (!canCreateFeatureBranch || featureBranchUnavailableReason !== null))
       return;
-    const { action, branchName, commitMessage, onConfirmed, filePaths } =
+    const { action, branchName, commitMessage, instructions, onConfirmed, filePaths } =
       pendingDefaultBranchAction;
     setPendingDefaultBranchAction(null);
     void runGitActionWithToast({
       action,
       ...(commitMessage ? { commitMessage } : {}),
+      ...(instructions ? { instructions } : {}),
       ...(onConfirmed ? { onConfirmed } : {}),
       ...(filePaths ? { filePaths } : {}),
       featureBranch,
@@ -1579,11 +1591,14 @@ function CheckoutGitActionsControl({
     failedCommits.delete(failedCommitKey);
     setIsCommitDialogOpen(false);
     setDialogCommitMessage("");
+    setDialogInstructions("");
+    setExcludedFiles(new Set());
     setIsEditingFiles(false);
 
     const committed = await runGitActionWithToast({
       action: "commit",
       splitCommits: false,
+      ...(dialogInstructions.trim() ? { instructions: dialogInstructions.trim() } : {}),
       ...(commitMessage ? { commitMessage } : {}),
       ...(!allSelected ? { filePaths: selectedFiles.map((f) => f.path) } : {}),
       ...(commitFilesStatus?.refName ? { expectedBranch: commitFilesStatus.refName } : {}),
@@ -1725,10 +1740,11 @@ function CheckoutGitActionsControl({
     }
   };
 
-  const runMenuItem = (item: GitActionMenuItem) => {
+  const runMenuItem = (item: GitActionMenuItem, instructions?: string) => {
     if (item.disabled) return;
     if (item.kind === "run_action" && item.action) {
       void runGitActionWithToast({
+        ...(instructions ? { instructions } : {}),
         action: item.action,
         featureBranch: item.featureBranch === true,
       });
@@ -1736,6 +1752,7 @@ function CheckoutGitActionsControl({
     }
     if (item.dialogAction === "create_branch") {
       void runGitActionWithToast({
+        ...(instructions ? { instructions } : {}),
         action: "create_branch",
         featureBranch: true,
         skipDefaultBranchPrompt: true,
@@ -1748,6 +1765,7 @@ function CheckoutGitActionsControl({
         return;
       }
       void runGitActionWithToast({
+        ...(instructions ? { instructions } : {}),
         action: item.action ?? "commit_push",
         featureBranch: item.featureBranch === true,
       });
@@ -1755,6 +1773,7 @@ function CheckoutGitActionsControl({
     }
     if (item.dialogAction === "create_pr") {
       void runGitActionWithToast({
+        ...(instructions ? { instructions } : {}),
         action: item.action ?? "commit_push_pr",
         featureBranch: item.featureBranch === true,
       });
@@ -1839,6 +1858,20 @@ function CheckoutGitActionsControl({
     })();
   };
   const renderGitMenuItem = (item: GitActionMenuItem) => {
+    const configure =
+      item.id === "commit"
+        ? () => {
+            setExcludedFiles(new Set());
+            setIsEditingFiles(false);
+            setCommitMode("logical");
+            setIsCommitDialogOpen(true);
+          }
+        : item.id === "branch" ||
+            item.id === "pr" ||
+            (item.id === "push" &&
+              (gitStatusForActions?.hasWorkingTreeChanges || item.featureBranch))
+          ? () => setContextAction(item)
+          : undefined;
     const disabledReason = getMenuActionDisabledReason({
       item,
       gitStatus: gitStatusForActions,
@@ -1853,10 +1886,10 @@ function CheckoutGitActionsControl({
             nativeButton={false}
             render={<span className="block w-full cursor-not-allowed" />}
           >
-            <ThreadDetailsControl variant="ghost" part="row" panel className="w-full" disabled>
+            <GitActionRow label={item.label} disabled onRun={() => {}} onConfigure={configure}>
               <GitActionItemIcon icon={item.icon} SourceControlIcon={SourceControlIcon} />
               <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>{item.label}</span>
-            </ThreadDetailsControl>
+            </GitActionRow>
           </PopoverTrigger>
           <PopoverPopup tooltipStyle side="left" align="center">
             {disabledReason}
@@ -1866,26 +1899,26 @@ function CheckoutGitActionsControl({
     }
 
     return (
-      <ThreadDetailsControl
-        variant="ghost"
-        part="row"
-        panel
+      <GitActionRow
         key={`${item.id}-${item.label}`}
+        label={item.label}
         disabled={
-          !canWriteSourceControl || item.disabled || (item.featureBranch && !canChangeThreadBranch)
+          !canWriteSourceControl ||
+          item.disabled ||
+          (item.featureBranch === true && !canChangeThreadBranch)
         }
-        onClick={() => {
-          runMenuItem(item);
-        }}
+        onRun={() => runMenuItem(item)}
+        onConfigure={configure}
       >
         <GitActionItemIcon icon={item.icon} SourceControlIcon={SourceControlIcon} />
         <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>{item.label}</span>
-      </ThreadDetailsControl>
+      </GitActionRow>
     );
   };
   const closeCommitDialog = () => {
     setIsCommitDialogOpen(false);
     setDialogCommitMessage("");
+    setDialogInstructions("");
     setExcludedFiles(new Set());
     setIsEditingFiles(false);
   };
@@ -1927,17 +1960,21 @@ function CheckoutGitActionsControl({
       {gitActionMenuItems
         .filter((item) => item.id === "push" || item.id === "pr")
         .map(renderGitMenuItem)}
-      <ThreadDetailsControl
-        variant="ghost"
-        part="row"
-        panel
+      <GitActionRow
+        label={`Regenerate ${changeRequestTerminology.shortLabel} title and description`}
+        onConfigure={() =>
+          setRegenerateSelection({
+            scopeKey: regenerateScopeKey,
+            candidates: availableRegenerateCandidates,
+          })
+        }
         disabled={
           !canRegenerateDescription ||
           isGitActionRunning ||
           !projectId ||
           availableRegenerateCandidates.length === 0
         }
-        onClick={() => {
+        onRun={() => {
           if (availableRegenerateCandidates.length > 1) {
             setRegenerateSelection({
               scopeKey: regenerateScopeKey,
@@ -1954,7 +1991,7 @@ function CheckoutGitActionsControl({
             ? `Regenerating ${changeRequestTerminology.shortLabel} title and description...`
             : `Regenerate ${changeRequestTerminology.shortLabel} title and description${availableRegenerateCandidates.length > 1 ? "..." : ""}`}
         </span>
-      </ThreadDetailsControl>
+      </GitActionRow>
       {canPublishRepository ? (
         <ThreadDetailsControl
           variant="ghost"
@@ -2392,6 +2429,16 @@ function CheckoutGitActionsControl({
                 size="sm"
               />
             </div>
+                <label className="flex flex-col gap-2 text-sm font-medium">
+                  Additional context (optional)
+                  <Textarea
+                    value={dialogInstructions}
+                    maxLength={10_000}
+                    onChange={(event) => setDialogInstructions(event.target.value)}
+                    placeholder="Guidance for the generated commit message"
+                    size="sm"
+                  />
+                </label>
           </DialogPanel>
           <DialogFooter variant="bare">
             <Button variant="outline" size="sm" onClick={closeCommitDialog}>
@@ -2418,6 +2465,14 @@ function CheckoutGitActionsControl({
         </DialogPopup>
       </Dialog>
 
+      {contextAction ? (
+        <GitActionContextDialog
+          key={successScopeKey + contextAction.id}
+          label={contextAction.label}
+          onClose={() => setContextAction(null)}
+          onRun={(instructions) => runMenuItem(contextAction, instructions)}
+        />
+      ) : null}
       {regenerateSelection !== null ? (
         <RegeneratePullRequestsDialog
           key={regenerateScopeKey}
