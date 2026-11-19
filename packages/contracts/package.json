@@ -95,7 +95,8 @@
     "./wrapped": "./src/wrapped.ts",
     "./gitCommitWorkflow": "./src/gitCommitWorkflow.ts",
     "./gitStack": "./src/gitStack.ts",
-    "./gitWorkflowProgress": "./src/gitWorkflowProgress.ts"
+    "./gitWorkflowProgress": "./src/gitWorkflowProgress.ts",
+    "./ci": "./src/ci.ts"
   },
   "dependencies": {
     "effect": "catalog:"
