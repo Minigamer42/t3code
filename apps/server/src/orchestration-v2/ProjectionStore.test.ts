@@ -9143,7 +9143,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const threadId = ThreadId.make(`thread:projection-shell-silent:${key}`);
         const runId = RunId.make(`run:projection-shell-silent:${key}`);
         const messageId = MessageId.make(`message:projection-shell-silent:${key}`);
-<<<<<<< HEAD
         yield* projectionStore.apply(
           threadCreatedEvent(
             `event:projection-shell-silent:${key}:thread`,
@@ -9160,67 +9159,13 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               createdBy,
               creationSource,
               ...(idleCompaction === undefined ? {} : { idleCompaction }),
+              ...(response === undefined ? {} : { scheduledTaskId: ScheduledTaskId.make("quiet-check") }),
               runId,
               role: "user",
               text,
             }),
           ),
         );
-=======
-        yield* projectionStore.apply({
-          id: EventId.make(`event:projection-shell-silent:${key}:thread`),
-          type: "thread.created",
-          threadId,
-          occurredAt: now,
-          payload: {
-            createdBy: "user",
-            creationSource: "web",
-            id: threadId,
-            projectId: ProjectId.make("project:projection-shell-silent"),
-            title: "Idle compaction",
-            providerInstanceId,
-            modelSelection,
-            runtimeMode: "full-access",
-            interactionMode: "default",
-            branch: null,
-            worktreePath: null,
-            activeProviderThreadId: null,
-            lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-            forkedFrom: null,
-            createdAt: now,
-            updatedAt: now,
-            archivedAt: null,
-            settledOverride: null,
-            settledAt: null,
-            lastVisitedAt: null,
-            deletedAt: null,
-          },
-        });
-        yield* projectionStore.apply({
-          id: EventId.make(`event:projection-shell-silent:${key}:message`),
-          type: "message.updated",
-          threadId,
-          occurredAt: now,
-          payload: {
-            createdBy,
-            creationSource,
-            ...(idleCompaction === undefined ? {} : { idleCompaction }),
-            ...(response === undefined
-              ? {}
-              : { scheduledTaskId: ScheduledTaskId.make("quiet-check") }),
-            id: messageId,
-            threadId,
-            runId,
-            nodeId: null,
-            role: "user",
-            text,
-            attachments: [],
-            streaming: false,
-            createdAt: now,
-            updatedAt: now,
-          },
-        });
->>>>>>> 6b084d8f21 (Hide quiet scheduled runs from thread shell summaries)
         yield* projectionStore.apply({
           id: EventId.make(`event:projection-shell-silent:${key}:run`),
           type: "run.created",
@@ -9229,27 +9174,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           nodeId: NodeId.make(`node:projection-shell-silent:${key}`),
           driver,
           occurredAt: now,
-<<<<<<< HEAD
-          payload: makeRun(threadId, runId, now, { userMessageId: messageId, status: "running" }),
-=======
-          payload: {
-            id: runId,
-            threadId,
-            ordinal: 1,
-            providerInstanceId,
-            modelSelection,
-            providerThreadId: null,
-            userMessageId: messageId,
-            rootNodeId: null,
-            activeAttemptId: null,
-            status: response === undefined ? "running" : "completed",
-            requestedAt: now,
-            startedAt: now,
-            completedAt: response === undefined ? null : now,
-            checkpointId: null,
-            contextHandoffId: null,
-          },
->>>>>>> 6b084d8f21 (Hide quiet scheduled runs from thread shell summaries)
+          payload: makeRun(threadId, runId, now, { userMessageId: messageId, status: response === undefined ? "running" : "completed", completedAt: response === undefined ? null : now }),
         });
 
         if (response !== undefined) {

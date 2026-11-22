@@ -1,3 +1,4 @@
+import { scheduledNoUpdateRunIds, SCHEDULED_NO_UPDATE_RESPONSE } from "@t3tools/contracts/scheduledNoUpdate";
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
 import {
   type PlanId,
@@ -25,8 +26,6 @@ import {
   findProviderHandoffAtRewindBoundary,
   applyOrchestrationV2ThreadVisit,
   IDLE_COMPACTION_TEXT,
-  scheduledNoUpdateRunIds,
-  SCHEDULED_NO_UPDATE_RESPONSE,
   idleCompactionOf,
   isProviderNativeSubagentThread,
   isQueuedProviderThreadPlaceholder,
@@ -14217,22 +14216,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 FROM orchestration_v2_projection_messages message
                 WHERE message.thread_id = t.thread_id AND message.role = 'user'
                   AND NOT ${isIdleCompactionMessage("message")}
-<<<<<<< HEAD
                   AND ${sql.literal(resumingMessageCondition("message.payload_json"))}
-=======
-                  AND (
-                    json_extract(message.payload_json, '$.createdBy') = 'user'
-                    OR (
-                      json_extract(message.payload_json, '$.createdBy') = 'agent'
-                      AND json_extract(message.payload_json, '$.creationSource') = 'mcp'
-                    )
-                  )
                   AND NOT EXISTS (
                     SELECT 1 FROM orchestration_v2_projection_runs quiet_message_run
                     WHERE quiet_message_run.run_id = message.run_id
                       AND ${isSilentShellRun("quiet_message_run")}
                   )
->>>>>>> 6b084d8f21 (Hide quiet scheduled runs from thread shell summaries)
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
               ) AS latest_resuming_message_at
