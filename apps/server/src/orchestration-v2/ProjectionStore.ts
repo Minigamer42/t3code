@@ -3542,6 +3542,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       readonly createdBy?: "user" | "agent" | "system";
       readonly messageId?: MessageId;
       readonly runStatus?: string | undefined;
+      readonly runProviderThreadId?: OrchestrationV2Run["providerThreadId"] | undefined;
       readonly attemptId?: string | null;
       readonly attemptStatus?: string | null;
       readonly persistentOutput?: boolean;
@@ -3565,7 +3566,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       readonly item: TimelineIndexItem;
       readonly synthetic?: OrchestrationV2TurnItem;
     };
-    type TimelineIndexRun = Pick<OrchestrationV2Run, "id" | "status" | "ordinal"> & {
+    type TimelineIndexRun = Pick<OrchestrationV2Run, "id" | "status" | "ordinal" | "providerThreadId"> & {
       /** Read only for cancelled and rolled-back runs, whose visibility depends on it. */
       readonly startedAt: string | null;
     };
@@ -4828,6 +4829,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   SELECT item.rowid AS item_rowid, item.payload_json, item.ordinal, item.turn_item_id,
                     item.run_id, item.node_id, item.type, item.status, item.inline_work_output,
                     run.status AS run_status,
+          json_extract(run.payload_json, '$.providerThreadId') AS run_provider_thread_id,
                     attempt.attempt_id, attempt.status AS attempt_status
                   FROM orchestration_v2_projection_turn_items AS item ${index}
                   LEFT JOIN orchestration_v2_projection_runs AS run
@@ -11115,6 +11117,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       options: {
         readonly includePersistentOutput: boolean;
         readonly preloadedRunStatuses?: ReadonlyMap<string, OrchestrationV2Run["status"]>;
+        readonly preloadedRunProviderThreadIds?: ReadonlyMap<string, ProviderThreadId | null>;
         readonly preloadedAttempts?: ReadonlyArray<TimelineIndexAttempt>;
       },
     ) {
@@ -11164,10 +11167,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               [] as ReadonlyArray<{
                 readonly run_id: string;
                 readonly status: OrchestrationV2Run["status"];
+                readonly provider_thread_id: string | null;
               }>,
             )
-          : sql<{ readonly run_id: string; readonly status: OrchestrationV2Run["status"] }>`
-              SELECT run.run_id, run.status
+          : sql<{ readonly run_id: string; readonly status: OrchestrationV2Run["status"]; readonly provider_thread_id: string | null }>`
+              SELECT run.run_id, run.status, json_extract(run.payload_json, '$.providerThreadId') AS provider_thread_id
               FROM json_each(${encodeIdList(runIdList)}) AS wanted
               CROSS JOIN orchestration_v2_projection_runs AS run
                 INDEXED BY orchestration_v2_projection_runs_run_status_idx
@@ -11203,6 +11207,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const runStatuses =
         options.preloadedRunStatuses ??
         new Map(runStatusRows.map((row) => [row.run_id, row.status]));
+      const runProviderThreadIds = options.preloadedRunProviderThreadIds ?? new Map(runStatusRows.map((row) => [row.run_id, row.provider_thread_id === null ? null : ProviderThreadId.make(row.provider_thread_id)]));
 
       type Attempt = { readonly id: string; readonly status: string; readonly ordinal: number };
       const latestAttemptByRunRoot = new Map<string, Map<string, Attempt>>();
@@ -11303,6 +11308,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           status: row.status,
           ordinal: row.ordinal,
           runStatus: row.run_id === null ? undefined : runStatuses.get(row.run_id),
+          runProviderThreadId: row.run_id === null ? undefined : runProviderThreadIds.get(row.run_id) ?? undefined,
           attemptId: attempt?.id ?? null,
           attemptStatus: attempt?.status ?? null,
           persistentOutput: options.includePersistentOutput && row.persistent_output === 1,
@@ -11328,6 +11334,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             // A fork reads a rolled-back run with a cancelled attempt as cancelled, so both need startedAt.
             sql<TimelineIndexRun>`
               SELECT run_id AS id, status, ordinal,
+                json_extract(payload_json, '$.providerThreadId') AS providerThreadId,
                 CASE WHEN status IN ('cancelled', 'rolled_back')
                   THEN json_extract(payload_json, '$.startedAt') END AS startedAt
               FROM orchestration_v2_projection_runs
@@ -11362,6 +11369,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         const items = yield* hydrateTimelineIndexItems(threadId, rows, {
           includePersistentOutput: includeAttempts,
           preloadedRunStatuses: runStatuses,
+          preloadedRunProviderThreadIds: new Map(runs.map((run) => [String(run.id), run.providerThreadId])),
           preloadedAttempts: attempts,
         });
         const local: Array<TimelineIndexRow> = items.map((item) => ({
@@ -12568,6 +12576,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                       visibility: row.visibility,
                       sourceThreadId: row.sourceThreadId,
                       sourceItemId: row.sourceItemId,
+                      ...(row.item.runStatus === "completed" || row.item.runStatus === "failed" || row.item.runStatus === "interrupted" || row.item.runStatus === "cancelled"
+                        ? { runStatus: row.item.runStatus, runProviderThreadId: row.item.runProviderThreadId }
+                        : {}),
+
                       item: projectTurnItemForWire(
                         row.item.deferredWork === undefined
                           ? item
