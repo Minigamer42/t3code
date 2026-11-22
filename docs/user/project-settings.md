@@ -17,6 +17,15 @@ For sparse checkout set `worktreeSparsePatternsPath` in `t3.json` to a repo-rela
 - **Uncommitted changes** protects tracked edits and untracked files. **Edited tracked files** protects only tracked edits. To keep ignored files like `.env` choose **Any local files**. Even protected worktrees can lose ignored `node_modules` and, except under **Any local files**, tagged caches. Reinstall dependencies manually.
 - Sending another message recreates a removed worktree on its branch or commit. **Scratch files have no Git recovery.** Inactivity and settlement rules also apply to scratch folders unless they contain a repository or enabled scheduled task.
 
+## Quiet recurring checks
+
+For recurring checks that should stay quiet, ask the agent to finish with exactly
+`NO_UPDATE` when a completed check has nothing to report. Consecutive quiet runs
+collapse into an expandable history entry and do not create completion alerts.
+The exact final response controls this, even if earlier tool calls failed or files
+changed. This also works for ordinary turns. Active turns stay visible.
+
+
 ## Keep the default branch current
 
 Enable **Settings → Source control & issues → Automatically pull** for clean default branches with an upstream. Local changes or commits block the fast-forward.
