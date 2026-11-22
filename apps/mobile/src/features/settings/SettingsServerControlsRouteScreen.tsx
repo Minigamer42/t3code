@@ -116,6 +116,7 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "pullRequestMergeMethod",
     "removeAgentCreditsOnMerge",
     "defaultAutoPull",
+    "createFeatureBranchOnMain",
   ],
   worktrees: [
     "worktreeCleanup",
@@ -753,6 +754,13 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 </SettingsSection>
                 <SettingsSection title={gt`Default branch`}>
+                  <SettingSwitch
+                    page={settingsPage}
+                    setting="createFeatureBranchOnMain"
+                    icon="arrow.triangle.branch"
+                    label={gt`Create a feature branch on the main ref`}
+                    description={gt`Create a feature branch before committing or pushing from the main ref. Turn off to commit and push directly to it.`}
+                  />
                   <SettingSwitch
                     page={settingsPage}
                     setting="defaultAutoPull"
