@@ -20,6 +20,7 @@ import {
   ProviderTurnId,
   RuntimeRequestId,
   RunAttemptId,
+  ScheduledTaskId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -9109,9 +9110,32 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     ["T3 Code's idle compaction", "agent", "server", undefined, true, "/compact"],
     ["compacting on return", "user", "web", "onReturn", true, "/compact"],
     ["a typed /compact", "user", "mobile", undefined, false, "/compact"],
+    ["a normalized idle command", "agent", "server", undefined, true, " \t\u00a0/COMPACT\u3000\n"],
+    ["an ordinary prompt with idle metadata", "user", "web", "onReturn", false, "Continue"],
+    ["a quiet scheduled check", "agent", "server", undefined, true, "Check", "NO_UPDATE"],
+    [
+      "a whitespace-padded quiet check",
+      "agent",
+      "server",
+      undefined,
+      true,
+      "Check",
+      " \tNO_UPDATE\n",
+    ],
+    [
+      "a scheduled check without a final",
+      "agent",
+      "server",
+      undefined,
+      false,
+      "Check",
+      "NO_UPDATE",
+      true,
+    ],
+    ["a useful scheduled check", "agent", "server", undefined, false, "Check", "Started work"],
   ] as const)(
     "keeps the shell on the user's last turn only during %s",
-    ([name, createdBy, creationSource, idleCompaction, silent, text]) =>
+    ([name, createdBy, creationSource, idleCompaction, silent, text, response, omitFinal]) =>
       Effect.gen(function* () {
         const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
         const now = yield* DateTime.now;
@@ -9119,6 +9143,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const threadId = ThreadId.make(`thread:projection-shell-silent:${key}`);
         const runId = RunId.make(`run:projection-shell-silent:${key}`);
         const messageId = MessageId.make(`message:projection-shell-silent:${key}`);
+<<<<<<< HEAD
         yield* projectionStore.apply(
           threadCreatedEvent(
             `event:projection-shell-silent:${key}:thread`,
@@ -9141,6 +9166,61 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             }),
           ),
         );
+=======
+        yield* projectionStore.apply({
+          id: EventId.make(`event:projection-shell-silent:${key}:thread`),
+          type: "thread.created",
+          threadId,
+          occurredAt: now,
+          payload: {
+            createdBy: "user",
+            creationSource: "web",
+            id: threadId,
+            projectId: ProjectId.make("project:projection-shell-silent"),
+            title: "Idle compaction",
+            providerInstanceId,
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            activeProviderThreadId: null,
+            lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+            forkedFrom: null,
+            createdAt: now,
+            updatedAt: now,
+            archivedAt: null,
+            settledOverride: null,
+            settledAt: null,
+            lastVisitedAt: null,
+            deletedAt: null,
+          },
+        });
+        yield* projectionStore.apply({
+          id: EventId.make(`event:projection-shell-silent:${key}:message`),
+          type: "message.updated",
+          threadId,
+          occurredAt: now,
+          payload: {
+            createdBy,
+            creationSource,
+            ...(idleCompaction === undefined ? {} : { idleCompaction }),
+            ...(response === undefined
+              ? {}
+              : { scheduledTaskId: ScheduledTaskId.make("quiet-check") }),
+            id: messageId,
+            threadId,
+            runId,
+            nodeId: null,
+            role: "user",
+            text,
+            attachments: [],
+            streaming: false,
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
+>>>>>>> 6b084d8f21 (Hide quiet scheduled runs from thread shell summaries)
         yield* projectionStore.apply({
           id: EventId.make(`event:projection-shell-silent:${key}:run`),
           type: "run.created",
@@ -9149,8 +9229,81 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           nodeId: NodeId.make(`node:projection-shell-silent:${key}`),
           driver,
           occurredAt: now,
+<<<<<<< HEAD
           payload: makeRun(threadId, runId, now, { userMessageId: messageId, status: "running" }),
+=======
+          payload: {
+            id: runId,
+            threadId,
+            ordinal: 1,
+            providerInstanceId,
+            modelSelection,
+            providerThreadId: null,
+            userMessageId: messageId,
+            rootNodeId: null,
+            activeAttemptId: null,
+            status: response === undefined ? "running" : "completed",
+            requestedAt: now,
+            startedAt: now,
+            completedAt: response === undefined ? null : now,
+            checkpointId: null,
+            contextHandoffId: null,
+          },
+>>>>>>> 6b084d8f21 (Hide quiet scheduled runs from thread shell summaries)
         });
+
+        if (response !== undefined) {
+          const base = {
+            threadId,
+            runId,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            status: "completed" as const,
+            title: null,
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+          };
+          for (const item of [
+            {
+              ...base,
+              id: TurnItemId.make(`${key}:prompt`),
+              ordinal: 1,
+              type: "user_message" as const,
+              messageId,
+              createdBy,
+              creationSource,
+              scheduledTaskId: ScheduledTaskId.make("quiet-check"),
+              inputIntent: "turn_start" as const,
+              text,
+              attachments: [],
+            },
+            {
+              ...base,
+              id: TurnItemId.make(`${key}:response`),
+              ordinal: 2,
+              type: "assistant_message" as const,
+              nodeId: NodeId.make(`${key}:native-message`),
+              messageId: MessageId.make(`${key}:response`),
+              phase: "final_answer" as const,
+              text: response,
+              streaming: false,
+            },
+          ]) {
+            if (omitFinal && item.type === "assistant_message") continue;
+            yield* projectionStore.apply({
+              id: EventId.make(`${key}:${item.ordinal}`),
+              type: "turn-item.updated",
+              threadId,
+              runId,
+              occurredAt: now,
+              payload: item,
+            });
+          }
+        }
 
         const presented = Effect.gen(function* () {
           const sqlShell = (yield* projectionStore.getShellSnapshot()).threads.find(
@@ -9168,8 +9321,8 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         });
         const visible = {
           latestRunId: runId,
-          activityRunStatus: "running" as const,
-          activeRunId: runId,
+          activityRunStatus: response === undefined ? ("running" as const) : null,
+          activeRunId: response === undefined ? runId : null,
           latestUserMessageAt: true,
         };
         const hidden = {
@@ -9182,6 +9335,8 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           silent ? hidden : visible,
           silent ? hidden : visible,
         ]);
+
+        if (response !== undefined) return;
 
         // A follow-up removed before it started stays latest unless a visible run outlives it.
         const removedRunId = RunId.make(`run:projection-shell-silent:${key}:removed`);
