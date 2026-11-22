@@ -5,6 +5,7 @@ import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { GitActionRow } from "./GitActionRow";
 import { GitActionContextDialog } from "./GitActionContextDialog";
 import { GitWorkflowProgressView } from "./GitWorkflowProgressView";
@@ -1078,6 +1079,9 @@ function CheckoutGitActionsControl({
   );
   const threadToastData = activeThreadRef ? { threadRef: activeThreadRef } : undefined;
   const canCreateFeatureBranch = canWriteSourceControl && (branchFollower?.canFollow() ?? true);
+  const createFeatureBranchOnMain = serverConfig
+    ? resolveProjectSettings(serverConfig.settings, owner?.projectId ?? null).settings.createFeatureBranchOnMain
+    : false;
   const [isCommitDialogOpen, setIsCommitDialogOpen] = useState(false);
   const [isRefreshingQuickAction, setIsRefreshingQuickAction] = useState(false);
   const [commitMode, setCommitMode] = useState("logical");
@@ -1355,6 +1359,7 @@ function CheckoutGitActionsControl({
     isGitActionRunning,
     hasPrimaryRemote,
     stackQuery.data,
+    createFeatureBranchOnMain,
     messages,
   );
   const quickAction = resolveQuickAction(
@@ -1438,10 +1443,14 @@ function CheckoutGitActionsControl({
     skipDefaultBranchPrompt = false,
     expectedBranch,
     statusOverride,
-    featureBranch = false,
+    featureBranch: requestedFeatureBranch,
     filePaths,
     onFailed,
   }: RunGitActionWithToastInput) {
+    const featureBranch =
+      requestedFeatureBranch ??
+      (!forceWithLease &&
+        !!((statusOverride ?? gitStatusForActions)?.isDefaultRef && createFeatureBranchOnMain));
     if (
       activeEnvironmentId === null ||
       !readEnvironmentScope(activeEnvironmentId, AuthSourceControlWriteScope) ||
@@ -1458,6 +1467,7 @@ function CheckoutGitActionsControl({
       (action === "commit" || !!actionStatus?.hasWorkingTreeChanges || featureBranch);
     if (
       !skipDefaultBranchPrompt &&
+      createFeatureBranchOnMain &&
       requiresDefaultBranchConfirmation(action, actionIsDefaultBranch) &&
       actionBranch
     ) {
@@ -1497,7 +1507,7 @@ function CheckoutGitActionsControl({
       ...(forceWithLease ? { forceWithLease: true } : {}),
       ...(commitMessage ? { commitMessage } : {}),
       ...(instructions ? { instructions } : {}),
-      ...(featureBranch ? { featureBranch } : {}),
+      featureBranch,
       ...(expectedBranch !== undefined ? { expectedBranch } : {}),
       ...(filePaths ? { filePaths } : {}),
       ...(owner?.threadId ? { threadId: owner.threadId } : {}),
@@ -1757,7 +1767,7 @@ function CheckoutGitActionsControl({
       void runGitActionWithToast({
         action: refreshedQuickAction.action,
         statusOverride: status,
-        featureBranch: status.isDefaultRef,
+        featureBranch: status.isDefaultRef && createFeatureBranchOnMain,
       });
     }
   };
@@ -2246,6 +2256,7 @@ function CheckoutGitActionsControl({
               hasChanges={hasCurrentCommitFiles && (commitFilesStatus?.hasWorkingTreeChanges ?? false)}
               isDefaultRef={commitDialogIsDefaultRef}
               branch={commitFilesStatus?.refName ?? null}
+              createFeatureBranchOnMain={createFeatureBranchOnMain}
               {...(!allSelected ? { filePaths: selectedFiles.map((file) => file.path) } : {})}
               fileSelection={
                 <CommitFileSelection
@@ -2481,20 +2492,26 @@ function CheckoutGitActionsControl({
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={!canWriteSourceControl || noneSelected}
-                    onClick={() => runDialogAction(false)}
+                    disabled={
+                      !canWriteSourceControl ||
+                      noneSelected ||
+                      (!createFeatureBranchOnMain && !canChangeThreadBranch)
+                    }
+                    onClick={() => runDialogAction(!createFeatureBranchOnMain)}
                   >
-                    <T>Commit on current branch</T>
+                    {createFeatureBranchOnMain
+                      ? gt`Commit on current branch`
+                      : gt`Create feature branch & commit`}
                   </Button>
                 ) : null}
                 <Button
                   size="sm"
                   disabled={
                     !canWriteSourceControl ||
-                    (isDefaultRef && !canCreateFeatureBranch) ||
+                    (isDefaultRef && createFeatureBranchOnMain && !canCreateFeatureBranch) ||
                     noneSelected
                   }
-                  onClick={() => runDialogAction(isDefaultRef)}
+                  onClick={() => runDialogAction(isDefaultRef && createFeatureBranchOnMain)}
                 >
                   <T>Commit</T>
                 </Button>
@@ -2510,7 +2527,8 @@ function CheckoutGitActionsControl({
           label={contextAction.label}
           onClose={() => setContextAction(null)}
           onRun={(instructions) => runMenuItem(contextAction, instructions)}
-          {...(isDefaultRef && (contextAction.id === "push" || contextAction.id === "pr")
+          {...(isDefaultRef &&
+          (contextAction.id === "pr" || (contextAction.id === "push" && createFeatureBranchOnMain))
             ? {
                 currentBranchAction: {
                   label: gitStatusForActions?.hasWorkingTreeChanges
@@ -2524,6 +2542,7 @@ function CheckoutGitActionsControl({
                   onRun: (instructions: string) => {
                     void runGitActionWithToast({
                       action: gitStatusForActions?.hasWorkingTreeChanges ? "commit_push" : "push",
+                      featureBranch: false,
                       ...(instructions ? { instructions } : {}),
                       skipDefaultBranchPrompt: true,
                     });
