@@ -21,6 +21,8 @@ import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2"
 
 import { translatableMessage } from "../errors/translatable.ts";
 import { EnvironmentRpcUnavailableError, isLostTransportCause } from "../rpc/client.ts";
+import { createEnvironmentSessionAtoms, sessionDeniesScope } from "./session.ts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { createOptimisticThreadLifecycle } from "./threadLifecycle.ts";
 import { type EnvironmentShellState, shellCommandHistoryInvalidated } from "./environmentShells.ts";
 
@@ -489,6 +491,14 @@ export function createThreadEnvironmentAtoms<R, E>(
         ),
     };
   };
+  const sessions = createEnvironmentSessionAtoms(runtime);
+  const readyAtom = Atom.family((environmentId: EnvironmentId) => Atom.make((get) => {
+    const connection = AsyncResult.getOrElse(get(environmentConnectionAtom(runtime, environmentId)), () => null);
+    return connection !== null && connectionProjectionPhase(connection[0]) === "ready";
+  }));
+  const canOrganizeAtom = Atom.family((environmentId: EnvironmentId) => Atom.make((get) =>
+    !sessionDeniesScope(get(sessions.sessionStateAtom(environmentId)), AuthOrchestrationOperateScope),
+  ));
   const disconnectedAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
       const connection = AsyncResult.getOrElse(
@@ -530,6 +540,8 @@ export function createThreadEnvironmentAtoms<R, E>(
   return {
     ...commands,
     regenerateTitle,
+    readyAtom,
+    canOrganizeAtom,
     rowActionsAtom,
     mcpSignedInAtom,
     snapshotAtom: optimistic.snapshotAtom,

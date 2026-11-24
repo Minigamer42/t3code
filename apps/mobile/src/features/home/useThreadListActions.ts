@@ -46,7 +46,10 @@ import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 import { useStableCallback } from "../../lib/useStableCallback";
 
 function environmentConfigLoaded(environmentId: EnvironmentThreadShell["environmentId"]) {
-  return appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId);
+  return (
+    appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId) ||
+    !appAtomRegistry.get(threadEnvironment.readyAtom(environmentId))
+  );
 }
 
 function environmentSupportsAutoSettleOptOut(
