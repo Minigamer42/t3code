@@ -31,6 +31,7 @@ vi.mock("react", () => ({
   useMemo: (factory: () => unknown) => factory(),
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomMount: () => {} }));
+vi.mock("./query", () => ({ useEnvironmentQuery: () => ({ data: { refName: state.branch } }) }));
 vi.mock("./session", () => ({
   useEnvironmentScope: (environmentId: unknown, scope: string) =>
     (environmentId === state.thread.environmentId ? state.scopes : state.primaryScopes).has(scope),
@@ -83,6 +84,7 @@ vi.mock("./threads", () => ({
 }));
 vi.mock("./vcs", () => ({
   vcsEnvironment: {
+    status: () => null,
     readRefs: state.readRefs,
     refreshStatus: async () => {
       state.statusRefreshes += 1;

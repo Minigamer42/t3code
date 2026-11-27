@@ -32,6 +32,7 @@ import {
   setPendingConnectionError,
 } from "./use-remote-environment-registry";
 import { useAtomCommand } from "./use-atom-command";
+import { useEnvironmentQuery } from "./query";
 import { showGitActionResult } from "./use-vcs-action-state";
 import { useThreadSelection } from "./use-thread-selection";
 import { useSelectedThreadWorktree } from "./use-selected-thread-worktree";
@@ -73,6 +74,14 @@ export function useSelectedThreadGitActions() {
   );
   const canChangeThreadBranch = canWriteSourceControl && canOperateThread;
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
+  const gitStatus = useEnvironmentQuery(
+    selectedThread?.environmentId && selectedThreadCwd
+      ? vcsEnvironment.status({
+          environmentId: selectedThread.environmentId,
+          input: { cwd: selectedThreadCwd },
+        })
+      : null,
+  ).data;
   const runStackedAction = useAtomCommand(
     vcsActionManager.runStackedAction({
       environmentId: selectedThread?.environmentId ?? null,
@@ -367,6 +376,7 @@ export function useSelectedThreadGitActions() {
         const result = await runStackedAction({
           actionId,
           action: input.action,
+          ...(gitStatus ? { expectedBranch: gitStatus.refName } : {}),
           ...(input.forceWithLease ? { forceWithLease: true } : {}),
           ...(input.splitCommits !== undefined ? { splitCommits: input.splitCommits } : {}),
           ...(input.commitMessage ? { commitMessage: input.commitMessage } : {}),

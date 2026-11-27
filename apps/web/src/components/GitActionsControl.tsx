@@ -1329,6 +1329,7 @@ export default function GitActionsControl({
     const actionId = randomUUID();
 
     const result = await runImmediateGitAction.run({
+      ...(actionStatus ? { expectedBranch: actionBranch } : {}),
       ...(splitCommits !== undefined ? { splitCommits } : {}),
       actionId,
       action,
