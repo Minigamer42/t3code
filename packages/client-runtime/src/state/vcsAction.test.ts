@@ -45,6 +45,7 @@ import {
   VcsActionTargetKeyParseError,
 } from "./vcsAction.ts";
 import { vcsRefsCacheStateAtom } from "./vcsRefInvalidation.ts";
+import { vcsCommandScheduler, vcsCommandConcurrency } from "./vcsCommandScheduler.ts";
 
 const actionId = "action-123";
 const action = "commit_push" as const;
@@ -518,19 +519,36 @@ describe("vcsActionState", () => {
       const state = vcsRefsCacheStateAtom({ environmentId });
 
       expect(registry.get(state).revision).toBe(0);
+      const releasePrevious = Promise.withResolvers<AtomCommandResult<void, never>>();
+      const previous = vcsCommandScheduler.schedule(
+        registry,
+        vcsCommandConcurrency,
+        { environmentId, input: { cwd } },
+        () => releasePrevious.promise,
+      );
       const threadId = ThreadId.make("thread-stacked-action");
       const projectId = ProjectId.make("project-stacked-action");
-      const successfulResult = yield* Effect.promise(() =>
-        manager.runStackedAction(targetKey).run(registry, {
-          actionId: successfulActionId,
-          action,
-          splitCommits: false,
-          featureBranch: false,
-          instructions: "Explain the migration.",
-          threadId,
-          projectId,
-        }),
-      );
+      const requestedAction = {
+        actionId: successfulActionId,
+        action,
+        splitCommits: false,
+        featureBranch: false,
+        instructions: "Explain the migration.",
+        threadId,
+        projectId,
+      };
+      const pendingAction = manager.runStackedAction(targetKey).run(registry, requestedAction);
+      const repeatedClick = manager.runStackedAction(targetKey).run(registry, {
+        ...requestedAction,
+        actionId: "repeated-click",
+      });
+      const queuedState = registry.get(manager.stateAtom(targetKey));
+      releasePrevious.resolve(AsyncResult.success(undefined));
+      yield* Effect.promise(() => previous);
+      const successfulResult = yield* Effect.promise(() => pendingAction);
+      yield* Effect.promise(() => repeatedClick);
+      expect(repeatedClick).toBe(pendingAction);
+      expect(queuedState).toMatchObject({ isRunning: true, actionId: successfulActionId });
 
       expect(AsyncResult.isSuccess(successfulResult)).toBe(true);
       expect(registry.get(manager.stateAtom(targetKey))).toEqual(EMPTY_VCS_ACTION_STATE);

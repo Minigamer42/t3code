@@ -344,8 +344,6 @@ export function createVcsEnvironmentAtoms<R, E>(
     refreshStatus: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:vcs:refresh-status",
       tag: WS_METHODS.vcsRefreshStatus,
-      scheduler: vcsCommandScheduler,
-      concurrency: vcsCommandConcurrency,
       onSettled: invalidateRefs,
     }),
     // Outside the serial queue: it only reads status, and a checkout picked right after opening
