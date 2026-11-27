@@ -476,6 +476,47 @@ export function applyVcsActionProgressEvent(
   }
 }
 
+async function trackVcsAction<A, E>(
+  registry: AtomRegistry.AtomRegistry,
+  target: VcsActionTarget,
+  input: BeginVcsActionInput,
+  action: () => Promise<AtomCommandResult<A, E>>,
+): Promise<AtomCommandResult<A, E | VcsActionUnavailableError>> {
+  const key = getVcsActionTargetKey(target);
+  if (key === null) {
+    return AsyncResult.failure<never, VcsActionUnavailableError>(
+      Cause.fail(
+        new VcsActionUnavailableError({
+          operation: input.operation,
+          environmentId: target.environmentId,
+          cwd: target.cwd,
+        }),
+      ),
+    );
+  }
+  const stateAtom = vcsActionStateAtom(key);
+  const running = registry.get(stateAtom);
+  if (input.operation === "refresh_status" && running.isRunning && running.operation !== "refresh_status") return action();
+  const next = beginVcsActionState(input);
+  registry.set(stateAtom, next);
+  const result = await action();
+  const current = registry.get(stateAtom);
+  if (current.actionId !== next.actionId) {
+    return result;
+  }
+  if (AsyncResult.isSuccess(result) || Cause.hasInterruptsOnly(result.cause)) {
+    registry.set(stateAtom, EMPTY_VCS_ACTION_STATE);
+  } else {
+    if (registry.get(stateAtom).actionId === next.actionId) {
+      registry.set(
+        stateAtom,
+        failVcsActionState(input.operation, next.actionId, Cause.squash(result.cause)),
+      );
+    }
+  }
+  return result;
+}
+
 export function createVcsActionManager<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | Persistence.EnvironmentCacheStore | R, E>,
 ) {
@@ -498,7 +539,7 @@ export function createVcsActionManager<R, E>(
     }
     const target = targetKey === null ? null : parseVcsActionTargetKey(targetKey);
     const stateAtom = targetKey === null ? EMPTY_VCS_ACTION_ATOM : vcsActionStateAtom(targetKey);
-    const command = createRuntimeCommand<
+    const execution = createRuntimeCommand<
       EnvironmentRegistry | Persistence.EnvironmentCacheStore | R,
       E,
       RunVcsStackedActionInput,
@@ -597,6 +638,30 @@ export function createVcsActionManager<R, E>(
         );
       }),
     });
+    const command = {
+      ...execution,
+      run: (registry: AtomRegistry.AtomRegistry, input: RunVcsStackedActionInput) =>
+        vcsCommandScheduler.schedule(
+          registry,
+          {
+            mode: "singleFlight",
+            key: ({ actionId: _actionId, onProgress: _onProgress, ...request }) =>
+              JSON.stringify(["vcs-action", commandKey, request]),
+          },
+          input,
+          () =>
+            trackVcsAction(
+              registry,
+              requestedTarget,
+              {
+                operation: "run_change_request",
+                label: "Running source control action",
+                actionId: input.actionId,
+              },
+              () => execution.run(registry, input),
+            ),
+        ),
+    };
     runStackedActionCommands.set(commandKey, command);
     return command;
   };
@@ -617,54 +682,7 @@ export function createVcsActionManager<R, E>(
   return {
     stateAtom: getVcsActionStateAtom,
     runStackedAction: (target: VcsActionTarget) => getRunStackedActionCommand(target),
-    track: async <A, E>(
-      registry: AtomRegistry.AtomRegistry,
-      target: VcsActionTarget,
-      input: BeginVcsActionInput,
-      action: () => Promise<AtomCommandResult<A, E>>,
-    ): Promise<AtomCommandResult<A, E | VcsActionUnavailableError>> => {
-      const key = getVcsActionTargetKey(target);
-      if (key === null) {
-        return AsyncResult.failure<never, VcsActionUnavailableError>(
-          Cause.fail(
-            new VcsActionUnavailableError({
-              operation: input.operation,
-              environmentId: target.environmentId,
-              cwd: target.cwd,
-            }),
-          ),
-        );
-      }
-      const stateAtom = vcsActionStateAtom(key);
-      const running = registry.get(stateAtom);
-      // A refresh must not take or clear another action's state. A newer refresh does take over
-      // from an older one, so the state stays busy until the last refresh ends.
-      if (
-        input.operation === "refresh_status" &&
-        running.isRunning &&
-        running.operation !== "refresh_status"
-      ) {
-        return action();
-      }
-      const next = beginVcsActionState(input);
-      registry.set(stateAtom, next);
-      const result = await action();
-      const current = registry.get(stateAtom);
-      if (current.actionId !== next.actionId) {
-        return result;
-      }
-      if (AsyncResult.isSuccess(result) || Cause.hasInterruptsOnly(result.cause)) {
-        registry.set(stateAtom, EMPTY_VCS_ACTION_STATE);
-      } else {
-        if (registry.get(stateAtom).actionId === next.actionId) {
-          registry.set(
-            stateAtom,
-            failVcsActionState(input.operation, next.actionId, Cause.squash(result.cause)),
-          );
-        }
-      }
-      return result;
-    },
+    track: trackVcsAction,
     resetError: (
       registry: AtomRegistry.AtomRegistry,
       target: VcsActionTarget,
