@@ -4032,7 +4032,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "GitHub.com", repository: "Pingdotgg/T3code" };
+      const key = { host: "GitHub.com", repository: "Pingdotgg/multi-pr" };
       for (const number of [1, 2]) {
         yield* orchestrator.dispatch({
           type: "thread.pull-request.link",
@@ -4040,14 +4040,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           ...key,
           number,
-          url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+          url: `https://github.com/pingdotgg/multi-pr/pull/${number}`,
           source: number === 1 ? "manual" : "stack",
         });
       }
       const linked = yield* orchestrator.getThreadShell(threadId);
       assert.deepEqual(
         linked?.pullRequests?.map(({ host, repository, number }) => ({ host, repository, number })),
-        [1, 2].map((number) => ({ host: "github.com", repository: "pingdotgg/t3code", number })),
+        [1, 2].map((number) => ({ host: "github.com", repository: "pingdotgg/multi-pr", number })),
       );
       yield* orchestrator.dispatch({
         type: "thread.pull-request.unlink",
@@ -4076,7 +4076,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         ...key,
         number: 2,
-        url: "https://github.com/pingdotgg/t3code/pull/2",
+        url: "https://github.com/pingdotgg/multi-pr/pull/2",
         source: "stack",
       });
       assert.equal(
@@ -4094,7 +4094,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         ...key,
         number: 2,
-        url: "https://github.com/pingdotgg/t3code/pull/2",
+        url: "https://github.com/pingdotgg/multi-pr/pull/2",
         source: "manual",
       });
       assert.equal(
@@ -4111,7 +4111,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         ...key,
         number: 3,
-        url: "https://github.com/pingdotgg/t3code/pull/3",
+        url: "https://github.com/pingdotgg/multi-pr/pull/3",
       };
       const rejected = yield* orchestrator
         .dispatch({
@@ -4133,6 +4133,115 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.deepEqual(
         (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.map((link) => link.number),
         [2, 3],
+      );
+    }),
+  );
+
+  it.effect("skips automatic pull request links owned by another thread", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const maintenance = yield* ProjectionReplay.ProjectionReplay;
+      const ownerId = ThreadId.make("pr-owner");
+      const laterId = ThreadId.make("pr-later");
+      for (const threadId of [ownerId, laterId]) {
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`create-${threadId}`),
+          threadId,
+          projectId: ProjectId.make(`project-${threadId}`),
+          title: "PR ownership",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+      }
+      const key = { host: "GitHub.com", repository: "Pingdotgg/Ownership" };
+      for (const [index, source] of (
+        ["created", "manual", "stack", "stack-dismissed", "agent"] as const
+      ).entries()) {
+        const number = index + 1;
+        const pr = { ...key, number, url: `https://github.com/pingdotgg/ownership/pull/${number}` };
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.link",
+          commandId: CommandId.make(`owner-link-${source}`),
+          threadId: ownerId,
+          ...pr,
+          source,
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.link",
+          commandId: CommandId.make(`later-link-${source}`),
+          threadId: laterId,
+          ...pr,
+          host: "github.com",
+          repository: "pingdotgg/ownership",
+          source: "stack",
+        });
+      }
+      assert.deepEqual(
+        (yield* orchestrator.getThreadShell(laterId))?.pullRequests?.map((link) => link.number),
+        [3, 4],
+      );
+      for (const type of ["thread.settle", "thread.archive"] as const) {
+        yield* orchestrator.dispatch({
+          type,
+          commandId: CommandId.make(`owner-${type}`),
+          threadId: ownerId,
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.link",
+          commandId: CommandId.make(`later-${type}`),
+          threadId: laterId,
+          ...key,
+          number: 1,
+          url: "https://github.com/pingdotgg/ownership/pull/1",
+          source: "stack",
+        });
+        assert.deepEqual(
+          (yield* orchestrator.getThreadShell(laterId))?.pullRequests?.map((link) => link.number),
+          [3, 4],
+        );
+      }
+      for (const [number, source] of [
+        [1, "manual"],
+        [2, "created"],
+      ] as const) {
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.link",
+          commandId: CommandId.make(`explicit-link-${number}`),
+          threadId: laterId,
+          ...key,
+          number,
+          url: `https://github.com/pingdotgg/ownership/pull/${number}`,
+          source,
+        });
+      }
+      assert.isTrue((yield* maintenance.rebuild).valid);
+      assert.deepEqual(
+        (yield* orchestrator.getThreadShell(laterId))?.pullRequests?.map((link) => link.number),
+        [3, 4, 1, 2],
+      );
+      yield* orchestrator.dispatch({
+        type: "thread.delete",
+        commandId: CommandId.make("delete-pr-owner"),
+        threadId: ownerId,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.link",
+        commandId: CommandId.make("rediscover-without-owner"),
+        threadId: laterId,
+        ...key,
+        number: 5,
+        url: "https://github.com/pingdotgg/ownership/pull/5",
+        source: "stack",
+      });
+      assert.deepEqual(
+        (yield* orchestrator.getThreadShell(laterId))?.pullRequests?.map((link) => link.number),
+        [3, 4, 1, 2, 5],
       );
     }),
   );
@@ -5833,8 +5942,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 14 };
-      const url = "https://github.com/pingdotgg/t3code/pull/14";
+      const key = { host: "github.com", repository: "pingdotgg/dismissed-watch", number: 14 };
+      const url = "https://github.com/pingdotgg/dismissed-watch/pull/14";
       const watchOf = Effect.map(
         orchestrator.getThreadShell(threadId),
         (thread) => thread?.pullRequests?.[0]?.watch,

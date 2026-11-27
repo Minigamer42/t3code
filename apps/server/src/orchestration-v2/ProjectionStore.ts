@@ -9,6 +9,7 @@ import { unsentManualContinuationSource } from "./manualContinuation.ts";
 import type {
   OrchestrationV2ThreadLinkMetadata,
   PullRequestRef,
+  ThreadPullRequestKey,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
   OrchestrationV2ThreadHistoryPage,
@@ -19,7 +20,10 @@ import {
   threadErrorSummary,
   usageLimitRunPresentedAsLatest,
 } from "@t3tools/shared/orchestrationV2ThreadError";
-import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import {
+  normalizeThreadPullRequestKey,
+  threadPullRequestsOf,
+} from "../sourceControl/threadPullRequests.ts";
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2Checkpoint,
@@ -646,6 +650,10 @@ export interface ProjectionStoreV2Shape {
   readonly getThreadsWithPullRequests: (
     threadId?: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ProjectionThreadPullRequests>, ProjectionStoreV2Error>;
+  readonly hasOtherPullRequestOwner: (
+    threadId: ThreadId,
+    key: ThreadPullRequestKey,
+  ) => Effect.Effect<boolean, ProjectionStoreV2Error>;
   /** Titles of the given threads that exist, archived ones included. */
   readonly getThreadLinkMetadata: (
     threadIds: ReadonlyArray<ThreadId>,
@@ -8513,6 +8521,25 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
 
+    const hasOtherPullRequestOwner = Effect.fn("ProjectionStore.hasOtherPullRequestOwner")(
+      function* (threadId: ThreadId, input: ThreadPullRequestKey) {
+        const key = normalizeThreadPullRequestKey(input);
+        const rows = yield* sql`
+          SELECT 1 FROM orchestration_v2_projection_threads AS thread,
+            json_each(thread.payload_json, '$.pullRequests') AS link
+          WHERE thread.thread_id != ${threadId} AND thread.deleted_at IS NULL
+            AND json_extract(thread.payload_json, '$.lineage.sideChat') IS NOT 1
+            AND lower(json_extract(link.value, '$.host')) = ${key.host}
+            AND lower(json_extract(link.value, '$.repository')) = ${key.repository}
+            AND json_extract(link.value, '$.number') = ${key.number}
+            AND json_extract(link.value, '$.source') IN ('created', 'manual', 'agent')
+          LIMIT 1
+        `;
+        return rows.length > 0;
+      },
+      Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+    );
+
     const getPullRequestLinkUrl = Effect.fn("ProjectionStore.getPullRequestLinkUrl")(
       function* (ref: PullRequestRef) {
         if (ref.host === undefined) return null;
@@ -9385,6 +9412,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       getSettlementCandidates: readOnReader(getSettlementCandidates),
       getThreadsWithPullRequests: readOnReader(getThreadsWithPullRequests),
       getPullRequestLinkUrl: readOnReader(getPullRequestLinkUrl),
+      hasOtherPullRequestOwner: readOnReader(hasOtherPullRequestOwner),
       getThreadTitles: readOnReader(getThreadTitles),
       getThreadLinkMetadata: readOnReader(getThreadLinkMetadata),
       getThreadWorktreePaths: readOnReader(getThreadWorktreePaths),

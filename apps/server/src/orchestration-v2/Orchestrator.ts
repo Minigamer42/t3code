@@ -4176,6 +4176,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     if (
+      command.type === "thread.pull-request.link" &&
+      command.source === "stack" &&
+      (yield* projectionStore
+        .hasOtherPullRequestOwner(command.threadId, command)
+        .pipe(mapDispatchError(command)))
+    ) {
+      return;
+    }
+    if (
       command.type === "thread.pull-request.watch" &&
       command.watching &&
       isProviderNativeSubagentThread(thread)
@@ -15645,6 +15654,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.
           command.type === "thread.pull-request-watch.checks-reopen" ||
+          // Automatic discovery skips pull requests explicitly owned by another thread.
+          (command.type === "thread.pull-request.link" && command.source === "stack") ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||
           command.type === "subagent.stop" ||
