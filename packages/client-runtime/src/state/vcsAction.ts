@@ -93,7 +93,7 @@ export interface RunVcsStackedActionInput {
   readonly instructions?: string;
   readonly splitCommits?: boolean;
   readonly featureBranch?: boolean;
-  readonly expectedBranch?: string;
+  readonly expectedBranch?: string | null;
   readonly filePaths?: ReadonlyArray<string>;
   readonly threadId?: ThreadId;
   readonly projectId?: ProjectId;
