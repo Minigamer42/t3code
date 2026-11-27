@@ -5990,6 +5990,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     if (
+      command.type === "thread.pull-request.link" &&
+      command.source === "stack" &&
+      (yield* projectionStore
+        .hasOtherPullRequestOwner(command.threadId, command)
+        .pipe(mapDispatchError(command)))
+    ) {
+      return;
+    }
+    if (
       command.type === "thread.pull-request.watch" &&
       command.watching &&
       isProviderNativeSubagentThread(thread)
@@ -21280,6 +21289,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.pull-request.watch" ||
           // Most merges carry no settle choice and have none to clear.
           command.type === "thread.pull-request.merge-settlement" ||
+          // Automatic discovery skips pull requests explicitly owned by another thread.
+          (command.type === "thread.pull-request.link" && command.source === "stack") ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||
           (command.type === "run.interrupt" && command.allowAlreadySettled === true) ||
