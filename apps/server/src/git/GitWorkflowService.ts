@@ -1,4 +1,5 @@
 import * as Stream from "effect/Stream";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as CiMonitor from "../ci/CiMonitor.ts";
 import type { GitWorkflowProgress } from "@t3tools/contracts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -86,7 +87,10 @@ export class GitWorkflowService extends Context.Service<
     readonly invalidateStatus: (cwd: string) => Effect.Effect<void, never>;
     /** The checkout's own HEAD file, inside a linked worktree's admin directory when there is one. */
     readonly headPath: (cwd: string) => Effect.Effect<string | null, never>;
-    readonly pullCurrentBranch: (cwd: string) => Effect.Effect<VcsPullResult, GitCommandError>;
+    readonly pullCurrentBranch: (
+      cwd: string,
+      options?: { readonly background?: boolean },
+    ) => Effect.Effect<VcsPullResult, GitCommandError>;
     readonly runStackedAction: (
       input: GitRunStackedActionInput,
       options?: GitManager.GitRunStackedActionOptions,
@@ -231,6 +235,8 @@ export const make = Effect.gen(function* () {
   const pullRequests = yield* PullRequestService.PullRequestService;
   const fileSystem = yield* FileSystem.FileSystem;
   const ciMonitor = yield* CiMonitor.CiMonitor;
+
+  const asUserAction = Effect.provideService(SourceControlRateLimit.Interactive, true);
 
   // Nested projects and path aliases must share the checkout's branch-mutation lease.
   const withCheckoutLease = <A, E, R>(rootPath: string, effect: Effect.Effect<A, E, R>) =>
@@ -463,9 +469,10 @@ export const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => null),
         );
     }),
-    pullCurrentBranch: Effect.fn("GitWorkflowService.pullCurrentBranch")(function (cwd) {
+    pullCurrentBranch: Effect.fn("GitWorkflowService.pullCurrentBranch")(function (cwd, options) {
       return ensureGitCommand("GitWorkflowService.pullCurrentBranch", cwd).pipe(
         Effect.andThen(git.pullCurrentBranch(cwd)),
+        Effect.provideService(SourceControlRateLimit.Interactive, !options?.background),
       );
     }),
     runStackedAction: Effect.fn("GitWorkflowService.runStackedAction")(function (input, options) {
@@ -495,7 +502,7 @@ export const make = Effect.gen(function* () {
           ),
         ),
       );
-    }),
+    }, asUserAction),
     withActionProgress: gitManager.withActionProgress,
     subscribeWorkflowProgress: (input) =>
       Stream.unwrap(
@@ -510,7 +517,7 @@ export const make = Effect.gen(function* () {
           withCheckoutLease(handle.repository.rootPath, gitManager.manageStack(input)),
         ),
       );
-    }),
+    }, asUserAction),
     listRewriteableCommits: routeGitManager(
       "GitWorkflowService.listRewriteableCommits",
       gitManager.listRewriteableCommits,
@@ -521,7 +528,7 @@ export const make = Effect.gen(function* () {
           withCheckoutLease(handle.repository.rootPath, gitManager.rewriteCommitMessages(input)),
         ),
       );
-    }),
+    }, asUserAction),
     regeneratePullRequestDescription: Effect.fn(
       "GitWorkflowService.regeneratePullRequestDescription",
     )(function* (input) {
@@ -559,25 +566,25 @@ export const make = Effect.gen(function* () {
         );
       yield* gitManager.invalidateRemoteStatus(input.cwd);
       return { pullRequest: { ...generated.pullRequest, title: generated.title } };
-    }),
+    }, asUserAction),
     resolvePullRequest: routeGitManager(
       "GitWorkflowService.resolvePullRequest",
       gitManager.resolvePullRequest,
     ),
-    preparePullRequestThread: Effect.fn("GitWorkflowService.preparePullRequestThread")(
-      function (input) {
-        return ensureGit("GitWorkflowService.preparePullRequestThread", input.cwd).pipe(
-          Effect.flatMap((handle) =>
-            input.mode === "local"
-              ? withCheckoutLease(
-                  handle.repository.rootPath,
-                  gitManager.preparePullRequestThread(input),
-                )
-              : gitManager.preparePullRequestThread(input),
-          ),
-        );
-      },
-    ),
+    preparePullRequestThread: Effect.fn("GitWorkflowService.preparePullRequestThread")(function (
+      input,
+    ) {
+      return ensureGit("GitWorkflowService.preparePullRequestThread", input.cwd).pipe(
+        Effect.flatMap((handle) =>
+          input.mode === "local"
+            ? withCheckoutLease(
+                handle.repository.rootPath,
+                gitManager.preparePullRequestThread(input),
+              )
+            : gitManager.preparePullRequestThread(input),
+        ),
+      );
+    }, asUserAction),
     listRefs: Effect.fn("GitWorkflowService.listRefs")(function (input) {
       return detectGitRepositoryForCommand("GitWorkflowService.listRefs", input.cwd).pipe(
         Effect.flatMap((isGitRepository) =>
@@ -596,7 +603,7 @@ export const make = Effect.gen(function* () {
       return ensureGitCommand("GitWorkflowService.createWorktree", input.cwd).pipe(
         Effect.andThen(gitManager.createWorktree(input, options)),
       );
-    }),
+    }, asUserAction),
     listLocalBranchNames: Effect.fn("GitWorkflowService.listLocalBranchNames")(function (cwd) {
       return ensureGitCommand("GitWorkflowService.listLocalBranchNames", cwd).pipe(
         Effect.andThen(git.listLocalBranchNames(cwd)),
@@ -656,17 +663,17 @@ export const make = Effect.gen(function* () {
       return ensureGitCommand("GitWorkflowService.removeWorktree", input.cwd).pipe(
         Effect.andThen(git.removeWorktree(input)),
       );
-    }),
+    }, asUserAction),
     pruneWorktrees: Effect.fn("GitWorkflowService.pruneWorktrees")(function (input) {
       return ensureGitCommand("GitWorkflowService.pruneWorktrees", input.cwd).pipe(
         Effect.andThen(git.pruneWorktrees(input)),
       );
-    }),
+    }, asUserAction),
     deleteLocalBranch: Effect.fn("GitWorkflowService.deleteLocalBranch")(function (input) {
       return ensureGitCommand("GitWorkflowService.deleteLocalBranch", input.cwd).pipe(
         Effect.andThen(git.deleteLocalBranch(input)),
       );
-    }),
+    }, asUserAction),
     createRef: Effect.fn("GitWorkflowService.createRef")(function (input) {
       return ensureGitCommand("GitWorkflowService.createRef", input.cwd).pipe(
         Effect.flatMap((handle) =>
@@ -675,19 +682,19 @@ export const make = Effect.gen(function* () {
             : git.createRef(input),
         ),
       );
-    }),
+    }, asUserAction),
     switchRef: Effect.fn("GitWorkflowService.switchRef")(function (input) {
       return ensureGitCommand("GitWorkflowService.switchRef", input.cwd).pipe(
         Effect.flatMap((handle) =>
           withCheckoutLease(handle.repository.rootPath, Effect.scoped(git.switchRef(input))),
         ),
       );
-    }),
+    }, asUserAction),
     renameBranch: Effect.fn("GitWorkflowService.renameBranch")(function (input) {
       return ensureGit("GitWorkflowService.renameBranch", input.cwd).pipe(
         Effect.andThen(git.renameBranch(input)),
       );
-    }),
+    }, asUserAction),
   });
 });
 
