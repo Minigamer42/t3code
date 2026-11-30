@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   folder: "",
   pullRequests: [] as unknown[],
   configLoaded: true,
+  ciHeight: 0,
+  hasAutomations: false,
 }));
 
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
@@ -57,6 +59,18 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
         : [],
     )) as never,
 }));
+vi.mock(import("../CiActivities"), () => ({
+  CiActivities: () => <div style={{ height: state.ciHeight }} />,
+}));
+vi.mock(import("./ThreadAutomationsPanel"), () => ({
+  ThreadAutomationsPanel: () =>
+    state.hasAutomations ? (
+      <section aria-label="Automations" data-thread-automations-panel style={{ height: 100 }}>
+        Scheduled task
+      </section>
+    ) : null,
+}));
+
 // Neither folder is a repository, which is what the server reports for both.
 vi.mock(import("~/state/vcs"), async (importOriginal) => {
   const actual = await importOriginal();
@@ -112,6 +126,8 @@ function setup(input: {
   configLoaded?: boolean;
 }) {
   state.configLoaded = input.configLoaded ?? true;
+  state.ciHeight = 0;
+  state.hasAutomations = false;
   state.workspaceRoot = input.workspaceRoot;
   state.folder = input.folder;
   state.pullRequests = input.pullRequests ?? [];
@@ -214,4 +230,17 @@ it("offers no Initialize Git before the server config says where No project live
   await expect
     .element(page.getByRole("button", { name: "Initialize Git" }))
     .not.toBeInTheDocument();
+});
+
+it("keeps automations reachable when other controls overflow the card", async () => {
+  using fixture = setup({ workspaceRoot: "/work/plain", folder: "/work/plain" });
+  state.hasAutomations = true;
+  state.ciHeight = 500;
+  await using _screen = await render(<Panel fixture={fixture} />);
+  await expect
+    .element(page.getByRole("region", { name: "Thread details" }))
+    .toHaveAttribute("data-density", "essential");
+  await expect.element(page.getByRole("region", { name: "Automations" })).toBeInTheDocument();
+  page.getByRole("region", { name: "Automations" }).element().scrollIntoView();
+  await expect.element(page.getByText("Scheduled task")).toBeVisible();
 });
