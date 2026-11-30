@@ -10,7 +10,7 @@ interface SettingsEnvironmentState {
 }
 
 export function supportsSharedSettingsSync(environment: SettingsEnvironmentState): boolean {
-  return environment.connection.phase === "connected" && environment.serverConfig !== null;
+  return environment.connection.phase !== "unsupported" && environment.serverConfig !== null;
 }
 
 /** Connecting, or connected with its server config still arriving. */
