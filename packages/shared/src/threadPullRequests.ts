@@ -22,7 +22,7 @@ export interface ThreadSearchPullRequest {
 
 const SEARCHED_PULL_REQUEST_TITLES = 3;
 
-/** Pull requests thread search matches by number, title, and reference. */
+/** Search matches thread links, not PRs merely found on the checkout's branch. */
 export function threadSearchPullRequests(thread: {
   readonly pullRequests?: ReadonlyArray<ThreadPullRequestLink> | undefined;
   readonly linkedPullRequest?: ThreadLinkedPullRequest | null | undefined;
@@ -36,20 +36,17 @@ export function threadSearchPullRequests(thread: {
     title,
     references: [`${link.repository}#${link.number}`, link.url],
   });
-  const branch = thread.branchPullRequest ? [entry(thread.branchPullRequest, null)] : [];
   if (thread.pullRequests !== undefined && thread.pullRequests.length > 0) {
     // Every pull request matches by number and link, but only the newest few
     // by title: a triage thread linked to dozens would match almost any word.
     const newestFirst = [...visibleThreadPullRequests(thread.pullRequests)].sort(
       (left, right) => threadPullRequestUpdatedAtMs(right) - threadPullRequestUpdatedAtMs(left),
     );
-    return branch.concat(
-      newestFirst.map((link, index) =>
-        entry(link, index < SEARCHED_PULL_REQUEST_TITLES ? (link.snapshot?.title ?? null) : null),
-      ),
+    return newestFirst.map((link, index) =>
+      entry(link, index < SEARCHED_PULL_REQUEST_TITLES ? (link.snapshot?.title ?? null) : null),
     );
   }
-  return thread.linkedPullRequest ? branch.concat(entry(thread.linkedPullRequest, null)) : branch;
+  return thread.linkedPullRequest ? [entry(thread.linkedPullRequest, null)] : [];
 }
 
 export function threadPullRequestSearchTerms(thread: {

@@ -1192,7 +1192,7 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
     }),
   );
 
-  it.effect("matches the branch and linked pull requests, like the palette", () =>
+  it.effect("matches linked pull requests without adopting checkout PRs in search", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const search = yield* ThreadSearch.ThreadSearch;
@@ -1228,7 +1228,9 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
           before: DateTime.formatIso(at(30)),
           messageThreadIds: [],
         });
-      assert.deepEqual(yield* find("#4101"), [branch]);
+      assert.deepEqual(yield* find("#4101"), []);
+      assert.deepEqual(yield* find("4101"), []);
+      assert.deepEqual(yield* find("acme/heron#4101"), []);
       assert.deepEqual(yield* find("acme/heron#4202"), [linked]);
     }),
   );
