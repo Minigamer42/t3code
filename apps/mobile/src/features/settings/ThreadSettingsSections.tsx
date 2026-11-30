@@ -14,7 +14,6 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
-import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
@@ -74,16 +73,17 @@ export function AutoSettleSettingsRows(props: {
 }) {
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
-  const writableEnvironments = useEnvironmentsWithScope(selectedTargets, AuthSettingsWriteScope);
+  const writableEnvironments = useEnvironmentsWithScope(
+    selectedTargets,
+    AuthSettingsWriteScope,
+    true,
+  );
   const projectSelected = selectedProjectKey !== null;
 
   const projectMembers = projectSelected
     ? (selectedProject?.members.map((member) => member.project) ?? [])
     : null;
-  const displayTargets = resolveMobileSettingsTargets(
-    selectedTargets.filter(supportsSharedSettingsSync),
-    projectMembers,
-  );
+  const displayTargets = resolveMobileSettingsTargets(selectedTargets, projectMembers);
   // The page saves to all its targets, so any read-only one blocks the save.
   const canWriteSettings =
     displayTargets.length > 0 &&

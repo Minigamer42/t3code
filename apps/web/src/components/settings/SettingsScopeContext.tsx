@@ -82,7 +82,7 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
   );
   const targets = resolveScopedSettingsTargets(
     scope,
-    applyPendingScopedWrites(selected.connectedEnvironments, pendingWrites),
+    applyPendingScopedWrites(selected.configuredEnvironments, pendingWrites),
     projectFiles,
   );
   const target =

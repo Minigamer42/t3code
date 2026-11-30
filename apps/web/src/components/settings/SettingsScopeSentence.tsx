@@ -3,6 +3,10 @@ import { fileBasename } from "@t3tools/shared/path";
 import { useLocation } from "@tanstack/react-router";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts";
+import { serverEnvironment } from "../../state/server";
 
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
@@ -59,6 +63,15 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/about",
 ]);
 
+const queuedEnvironmentsAtom = Atom.family((key: string) =>
+  Atom.make(
+    (get) =>
+      (JSON.parse(key) as EnvironmentId[]).filter(
+        (id) => get(serverEnvironment.queuedSettingsCountAtom(id)) > 0,
+      ).length,
+  ),
+);
+
 interface SettingsScopeMenuProps {
   readonly value: SettingsScopeSearch;
   readonly groups: readonly SidebarProjectSnapshot[];
@@ -71,6 +84,9 @@ export function SettingsScopeSentence() {
   const scope = useOptionalSettingsScope();
   const pathname = useLocation({ select: (location) => location.pathname });
   const { environments } = useEnvironments();
+  const queued = useAtomValue(
+    queuedEnvironmentsAtom(JSON.stringify(scope?.scope.environmentIds ?? [])),
+  );
   if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
   const props: SettingsScopeMenuProps = {
     value: scope.search,
@@ -92,6 +108,11 @@ export function SettingsScopeSentence() {
         <EnvironmentScopeMenu {...props} />
       </span>
       <CheckoutScopeMenu {...props} />
+      {queued > 0 ? (
+        <span className="basis-full text-xs">
+          Changes waiting to sync on {queued} {queued === 1 ? "environment" : "environments"}.
+        </span>
+      ) : null}
     </p>
   );
 }

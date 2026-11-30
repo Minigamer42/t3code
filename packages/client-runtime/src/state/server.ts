@@ -2,6 +2,7 @@ import {
   type EnvironmentId,
   type ProviderInstanceId,
   type ServerConfig,
+  type ServerSettings,
   type ServerConfigStreamEvent,
   type ServerLifecycleWelcomePayload,
   type ServerLifecycleStreamReadyEvent,
@@ -10,6 +11,8 @@ import {
   type ServerSelfUpdateResult,
   shouldRecommendDatabaseCompaction,
   type UsageSummary,
+  AuthSettingsWriteScope,
+  EnvironmentAuthorizationError,
   WS_METHODS,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -37,9 +40,13 @@ import {
   createEnvironmentSubscriptionAtomFamily,
   createRuntimeCommand,
   scheduleAtomCommandEffect,
+  environmentConnectionAtom,
 } from "./runtime.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { connectionProjectionPhase } from "../connection/model.ts";
+import { createEnvironmentSessionAtoms, sessionDeniesScope } from "./session.ts";
+import { createSettingsQueue, type SettingsQueueStorage } from "./settingsQueue.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
@@ -854,6 +861,10 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly providerStatusDeltas?: boolean;
     /** Machine refresh replies carry no providers; the config stream already delivers them. */
     readonly omitRefreshedProviders?: boolean;
+    readonly offlineSettings?: {
+      readonly storage: SettingsQueueStorage;
+      readonly onFailure: (error: unknown) => void;
+    };
   },
 ) {
   const configScheduler = createAtomCommandScheduler();
@@ -905,7 +916,7 @@ export function createServerEnvironmentAtoms<R, E>(
   const emptyConfigAtom = Atom.make<ServerConfig | null>(null).pipe(
     Atom.withLabel("environment-data:server:config:empty"),
   );
-  const configValueAtom = Atom.family((environmentId: EnvironmentId | null) => {
+  const sourceConfigValueAtom = Atom.family((environmentId: EnvironmentId | null) => {
     if (environmentId === null) {
       return emptyConfigAtom;
     }
@@ -930,6 +941,21 @@ export function createServerEnvironmentAtoms<R, E>(
       return { ...merged, providers: previousProviders };
     }).pipe(Atom.withLabel(`environment-data:server:config:${environmentId}`));
   });
+  const configValueAtom = Atom.family((environmentId: EnvironmentId | null) =>
+    Atom.make((get) =>
+      get(settingsQueue?.configValueAtom(environmentId) ?? sourceConfigValueAtom(environmentId)),
+    ),
+  );
+  const settingsReadyAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const connection = AsyncResult.getOrElse(
+        get(environmentConnectionAtom(runtime, environmentId)),
+        () => null,
+      );
+      return connection !== null && connectionProjectionPhase(connection[0]) === "ready";
+    }),
+  );
+  const sessions = createEnvironmentSessionAtoms(runtime);
   const updateStateValueAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) =>
       serverUpdateStateForServerVersion(
@@ -1357,15 +1383,64 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly environmentId: EnvironmentId;
     readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
   }) => welcomeFamily(target.environmentId);
-  const updateSettings = createEnvironmentRpcCommand(runtime, {
+  const sendSettings = createEnvironmentRpcCommand(runtime, {
     label: "environment-data:server:update-settings",
     tag: WS_METHODS.serverUpdateSettings,
     scheduler: configScheduler,
     concurrency: configConcurrency,
   });
+  const settingsQueue =
+    options.offlineSettings === undefined
+      ? undefined
+      : createSettingsQueue({
+          ...options.offlineSettings,
+          command: sendSettings,
+          configValueAtom: sourceConfigValueAtom,
+          readyAtom: settingsReadyAtom,
+        });
+  const canUpdateSettingsAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) =>
+      !settingsQueue || get(settingsReadyAtom(environmentId))
+        ? get(sendSettings.permissionAtom(environmentId))
+        : get(sourceConfigValueAtom(environmentId)) !== null &&
+          !sessionDeniesScope(
+            get(sessions.sessionStateAtom(environmentId)),
+            AuthSettingsWriteScope,
+          ),
+    ),
+  );
+  const updateSettings = {
+    ...sendSettings,
+    offlinePermissionAtom: canUpdateSettingsAtom,
+    run: async (
+      registry: AtomRegistry.AtomRegistry,
+      target: Parameters<typeof sendSettings.run>[1],
+    ) => {
+      if (settingsQueue && !registry.get(settingsReadyAtom(target.environmentId))) {
+        const session = registry.get(sessions.sessionStateAtom(target.environmentId));
+        const denied = sendSettings
+          .requiredScopes(target.input)
+          .find((scope) => sessionDeniesScope(session, scope));
+        if (denied)
+          return AsyncResult.failure<ServerSettings, EnvironmentAuthorizationError>(
+            Cause.fail(
+              new EnvironmentAuthorizationError({
+                requiredScope: denied,
+                message: "This connection lacks permission to change these settings.",
+              }),
+            ),
+          );
+      }
+      return (settingsQueue?.command ?? sendSettings).run(registry, target);
+    },
+  };
 
   return {
     configValueAtom,
+    canUpdateSettingsAtom,
+    queuedSettingsCountAtom: Atom.family((environmentId: EnvironmentId) =>
+      Atom.make((get) => (settingsQueue ? get(settingsQueue.queuedCountAtom(environmentId)) : 0)),
+    ),
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",
       tag: WS_METHODS.serverRunStorageCleanup,

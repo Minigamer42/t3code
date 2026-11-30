@@ -57,6 +57,12 @@ export function isConnectedWithConfig(
   return environment.connection.phase === "connected" && environment.serverConfig !== null;
 }
 
+function hasSettingsConfig(
+  environment: Pick<ScopedSettingsEnvironment, "connection" | "serverConfig">,
+) {
+  return environment.serverConfig !== null && environment.connection.phase !== "unsupported";
+}
+
 /**
  * A server save shown before its environment pushes the new settings back. It applies while in
  * flight, and after success only until that environment's settings change from `settledOver`.
@@ -131,11 +137,14 @@ export function selectScopedSettingsEnvironments<T extends ScopedSettingsEnviron
     selectedIds.has(environment.environmentId),
   );
   const connectedEnvironments = environments.filter(isConnectedWithConfig);
+  const configuredEnvironments = environments.filter(hasSettingsConfig);
   const environment =
     connectedEnvironments.find((candidate) => candidate.environmentId === primaryEnvironmentId) ??
     connectedEnvironments[0] ??
+    configuredEnvironments.find((candidate) => candidate.environmentId === primaryEnvironmentId) ??
+    configuredEnvironments[0] ??
     null;
-  return { environments, connectedEnvironments, environment };
+  return { environments, connectedEnvironments, configuredEnvironments, environment };
 }
 
 export interface ScopedSettingsTarget {
@@ -254,7 +263,7 @@ function projectOverrideWrites(
   const writes = new Map<EnvironmentId, ScopedServerWrite>();
   for (const member of scope.members) {
     const environment = byId.get(member.environmentId);
-    if (!environment?.serverConfig || environment.connection.phase !== "connected") {
+    if (!environment?.serverConfig || !hasSettingsConfig(environment)) {
       continue;
     }
     const settings = environment.serverConfig.settings;
@@ -297,7 +306,7 @@ export function planScopedSettingsPatch(
     Object.entries(patch).filter(([key]) => SERVER_KEYS.has(key)),
   ) as ServerSettingsPatch;
   const serverKeys = Object.keys(serverPatch);
-  const { connectedEnvironments } = selectScopedSettingsEnvironments(scope, environments, null);
+  const { configuredEnvironments } = selectScopedSettingsEnvironments(scope, environments, null);
   // Client settings are stored per device, so a project has nowhere to keep an override.
   const unscopableKeys = isProjectScope
     ? [
@@ -358,7 +367,7 @@ export function planScopedSettingsPatch(
               return next as ProjectSettingsOverrides;
             })
         : scope.kind === "all" || scope.kind === "environment"
-          ? connectedEnvironments.flatMap((environment) => {
+          ? configuredEnvironments.flatMap((environment) => {
               const previous = environment.serverConfig?.settings;
               if (!previous) return [];
               return [
@@ -461,7 +470,7 @@ export function planProjectOverridesClear(
   const writes = new Map<EnvironmentId, ScopedServerWrite>();
   for (const { environmentId, projectId } of entries) {
     const environment = byId.get(environmentId);
-    if (!environment?.serverConfig || environment.connection.phase !== "connected") continue;
+    if (!environment?.serverConfig || !hasSettingsConfig(environment)) continue;
     const settings = environment.serverConfig.settings;
     const existing = writes.get(environmentId);
     writes.set(environmentId, {

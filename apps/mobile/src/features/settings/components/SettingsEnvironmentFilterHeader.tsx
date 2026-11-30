@@ -32,7 +32,7 @@ export function useSettingsEnvironmentMenu(): AppBarMenu {
         items: [
           {
             id: "all",
-            title: "All connected environments",
+            title: "All environments",
             selected: selectedIds === null,
             onPress: selectAll,
           },

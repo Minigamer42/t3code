@@ -220,11 +220,11 @@ archive still work while it is set to **Never**.
 
 Change these rules in **Settings → Threads**.
 They continue to run when your apps are closed. On web and desktop, choose an environment at the
-top to change only its rules, or **All environments** to update connected environments together.
-Mixed values show where the selected environments disagree. Mobile applies these
-rules to connected environments that support shared settings. Offline environments
-and older servers keep their previous values. Changing a rule does not reopen
-already settled threads.
+top to change only its rules, or **All environments** to update them together.
+Mixed values show where the selected environments disagree. Settings changes for offline
+environments stay on the device where you made them, survive restarting the app, and sync
+when that device reconnects to the environment. Older servers may require an update to
+accept a setting. Changing a rule does not reopen already settled threads.
 
 ## Link a pull request
 
