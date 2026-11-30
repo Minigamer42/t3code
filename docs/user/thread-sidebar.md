@@ -61,6 +61,8 @@ Open PRs matching the branch link automatically. Right-click a PR link on web or
 
 Change the rules in **Settings → Threads** or choose the thread title → **Auto-settle behavior → Never**. See [PR watching](./source-control.md#linked-pull-requests-and-watching).
 
+Searching by a PR or MR number matches threads linked to that review; sharing its checkout branch does not make a thread a match.
+
 ## Resume after a usage limit
 
 Choose **Resume** in an empty composer after reset. If the provider gives a reset time, choose **Resume at reset** or **Snooze until reset**. Set defaults in **Settings → Threads**. Choose **Cancel auto-resume** to stop retries.
