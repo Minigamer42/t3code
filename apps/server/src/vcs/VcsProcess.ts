@@ -63,6 +63,11 @@ export class VcsProcess extends Context.Service<
   }
 >()("t3/vcs/VcsProcess") {}
 
+// Scheduling priority is independent of permission to bypass a forge's rate-limit pause.
+export const BackgroundWork = Context.Reference<boolean>("t3/vcs/VcsProcess/BackgroundWork", {
+  defaultValue: () => false,
+});
+
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 1_000_000;
 const OUTPUT_TRUNCATED_MARKER = "\n\n[truncated]";
@@ -404,7 +409,8 @@ export const make = Effect.gen(function* () {
         : bounded;
     const shared = input.command === "git" ? execution : nonGitProcesses.withPermits(1)(execution);
     const keyed = input.concurrency === undefined ? shared : keyedPermit(input.concurrency)(shared);
-    return yield* (yield* SourceControlRateLimit.Interactive)
+    const foreground = (yield* SourceControlRateLimit.Interactive) || !(yield* BackgroundWork);
+    return yield* foreground
       ? keyed
       : (input.command === "git" ? backgroundGitProcesses : backgroundProcesses).withPermits(1)(
           keyed,

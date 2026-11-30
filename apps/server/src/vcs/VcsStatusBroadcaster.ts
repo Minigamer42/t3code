@@ -34,6 +34,7 @@ import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
+import * as VcsProcess from "./VcsProcess.ts";
 
 const VCS_STATUS_REFRESH_FAILURE_BASE_DELAY = Duration.seconds(30);
 const VCS_STATUS_REFRESH_FAILURE_MAX_DELAY = Duration.minutes(15);
@@ -799,6 +800,7 @@ export const make = Effect.gen(function* () {
         ),
       ),
       Effect.asVoid,
+      Effect.provideService(VcsProcess.BackgroundWork, true),
     );
   });
 
