@@ -644,7 +644,7 @@ export const make = Effect.gen(function* () {
       return synchronize(request);
     }).pipe(
       Effect.provideService(GitVcsDriver.BackgroundGitWork, true),
-      Effect.provideService(VcsProcess.Background, true),
+      Effect.provideService(VcsProcess.BackgroundWork, true),
       Effect.catchCauseIf(
         (cause) => !Cause.hasInterruptsOnly(cause),
         (cause) =>
