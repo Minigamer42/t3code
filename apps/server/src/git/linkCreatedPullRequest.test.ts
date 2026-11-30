@@ -81,7 +81,7 @@ function prResult(pr: GitRunStackedActionResult["pr"]): Pick<GitRunStackedAction
 const layerDependenciesFor = (
   dispatch: Orchestrator.OrchestratorV2Shape["dispatch"],
   threadShell: PullRequestTestThread | null = thread,
-  completed = false,
+  runState: "none" | "completed" | "active" = "none",
 ) =>
   Layer.mergeAll(
     Layer.mock(ProjectStore.ProjectStoreV2)({ getShell: () => Effect.succeedSome(project) }),
@@ -94,7 +94,8 @@ const layerDependenciesFor = (
           threadShell
             ? {
                 ...v2PullRequestThread(threadShell),
-                ...(completed ? { latestRunId: RunId.make("completed-run") } : {}),
+                ...(runState !== "none" ? { latestRunId: RunId.make("existing-run") } : {}),
+                ...(runState === "active" ? { activeRunId: RunId.make("existing-run") } : {}),
               }
             : null,
         ),
@@ -241,6 +242,9 @@ it.effect.each([
   "reused",
   "coordinator",
   "completed-unowned",
+  "active-unowned",
+  "idle-unowned",
+  "explicit-completed",
 ] as const)(
   "links open local stack reviews to matching threads without resurrecting hidden links: %s",
   (mode) =>
@@ -299,9 +303,19 @@ it.effect.each([
           pullRequest: { number: i + 1, url: url(i + 1), state: i === 2 ? "merged" : "open" },
         })),
       };
-      yield* linkStackPullRequests({ cwd: project.workspaceRoot, stack, commandId }).pipe(
-        Effect.provide(layerDependenciesFor(dispatch, shell, mode === "completed-unowned")),
-      );
+      const adoptBranch = !["active-unowned", "idle-unowned", "completed-unowned"].includes(mode);
+      const runState =
+        mode === "active-unowned"
+          ? "active"
+          : mode === "completed-unowned" || mode === "explicit-completed"
+            ? "completed"
+            : "none";
+      yield* linkStackPullRequests({
+        cwd: project.workspaceRoot,
+        stack,
+        adoptBranch,
+        commandId,
+      }).pipe(Effect.provide(layerDependenciesFor(dispatch, shell, runState)));
       if (mode === "dismissed")
         yield* linkCreatedPullRequest({
           threadId: THREAD_ID,
@@ -316,9 +330,11 @@ it.effect.each([
         mode === "other-worktree" ||
           mode === "settled" ||
           mode === "reused" ||
-          mode === "completed-unowned"
+          mode === "completed-unowned" ||
+          mode === "active-unowned" ||
+          mode === "idle-unowned"
           ? []
-          : mode === "normal"
+          : mode === "normal" || mode === "explicit-completed"
             ? [
                 [1, "stack"],
                 [2, "stack"],
@@ -337,9 +353,12 @@ it.effect.each([
           ),
         ],
       };
-      yield* linkStackPullRequests({ cwd: project.workspaceRoot, stack, commandId }).pipe(
-        Effect.provide(layerDependenciesFor(dispatch, shell, mode === "completed-unowned")),
-      );
+      yield* linkStackPullRequests({
+        cwd: project.workspaceRoot,
+        stack,
+        adoptBranch,
+        commandId,
+      }).pipe(Effect.provide(layerDependenciesFor(dispatch, shell, runState)));
       expect(yield* Ref.get(commands)).toEqual(beforeRepeat);
     }),
 );
