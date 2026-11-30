@@ -132,14 +132,6 @@ const STREAMING_CHOICES: ReadonlyArray<{
   },
 ];
 
-function planServerSettingsWrites(
-  targets: readonly ScopedMobileSettingsTarget[],
-  projectSelected: boolean,
-  patch: ServerSettingsPatch,
-) {
-  return planMobileScopedSettingsPatch(targets, projectSelected, patch);
-}
-
 export function SettingsThreadsRouteScreen() {
   return <ServerSettingsDetail page="threads" />;
 }
@@ -215,7 +207,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       )
     )
       return;
-    const writes = planServerSettingsWrites(targets, projectSelected, patch);
+    const writes = planMobileScopedSettingsPatch(targets, projectSelected, patch);
     if (writes.length === 0) return;
     writeInFlight.current = true;
     setPendingTargets(targets);
