@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
 import { scopedSettingsAreMixed } from "@t3tools/client-runtime/scoped-settings";
 import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -41,6 +43,25 @@ import { targetsLackingModel } from "./useScopedModelAvailability";
 const readSettings = (environmentId: EnvironmentId) =>
   readEnvironment(environmentId)?.serverConfig?.settings ?? null;
 const writeScopedSettings = createScopedSettingsWriter(readSettings);
+
+const writableEnvironmentsAtom = Atom.family((key: string) =>
+  Atom.make(
+    (get) =>
+      new Set(
+        (JSON.parse(key) as EnvironmentId[]).filter((id) =>
+          get(serverEnvironment.canUpdateSettingsAtom(id)),
+        ),
+      ),
+  ),
+);
+
+export function useSettingsWritableEnvironments(
+  environments: readonly { readonly environmentId: EnvironmentId }[],
+) {
+  return useAtomValue(
+    writableEnvironmentsAtom(JSON.stringify(environments.map((entry) => entry.environmentId))),
+  );
+}
 
 export function useScopedSettings<T = UnifiedSettings>(
   selector?: (settings: UnifiedSettings) => T,
@@ -102,9 +123,14 @@ function useRunScopedPlan() {
               : write,
           ),
         );
-        const missing = requiredScopesForServerSettingsPatch(request.input.patch).find(
-          (scope) => !readEnvironmentScope(request.environmentId, scope),
-        );
+        const canQueue =
+          readEnvironment(request.environmentId)?.connection.phase !== "connected" &&
+          appAtomRegistry.get(serverEnvironment.canUpdateSettingsAtom(request.environmentId));
+        const missing =
+          !canQueue &&
+          requiredScopesForServerSettingsPatch(request.input.patch).find(
+            (scope) => !readEnvironmentScope(request.environmentId, scope),
+          );
         const result = missing
           ? AsyncResult.failure(
               Cause.fail(
@@ -218,10 +244,10 @@ export function useClearProjectOverrides() {
 }
 
 export function useScopedSettingsWriteAllowed() {
-  const { connectedEnvironments } = useSettingsScope();
-  const writable = useEnvironmentsWithScope(connectedEnvironments, AuthSettingsWriteScope);
+  const { configuredEnvironments } = useSettingsScope();
+  const writable = useSettingsWritableEnvironments(configuredEnvironments);
   return (
-    connectedEnvironments.length > 0 &&
-    connectedEnvironments.every((target) => writable.has(target.environmentId))
+    configuredEnvironments.length > 0 &&
+    configuredEnvironments.every((target) => writable.has(target.environmentId))
   );
 }

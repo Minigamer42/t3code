@@ -85,6 +85,8 @@ import {
   projectToolApprovals,
   revokeToolApprovalWrites,
 } from "@t3tools/client-runtime/state/shared-settings";
+import { isSourceControlProviderOffered } from "@t3tools/client-runtime/operations/projects";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
@@ -197,6 +199,13 @@ const STREAMING_CHOICES: ReadonlyArray<{
 
 /** Null reuses the method last picked on the device. */
 const DEFAULT_MERGE_METHODS = [null, "merge", "squash", "rebase"] as const;
+function planServerSettingsWrites(
+  targets: readonly ScopedMobileSettingsTarget[],
+  projectSelected: boolean,
+  patch: ServerSettingsPatch,
+) {
+  return planMobileScopedSettingsPatch(targets, projectSelected, patch);
+}
 
 export function SettingsThreadsRouteScreen() {
   return <ServerSettingsDetail page="threads" />;
@@ -301,7 +310,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     if (
       !hasConnectedSelection ||
       !targets.every((target) =>
-        readEnvironmentScope(target.environment.environmentId, AuthSettingsWriteScope),
+        readEnvironmentScope(
+          target.environment.environmentId,
+          AuthSettingsWriteScope,
+          target.environment.connection.phase !== "connected",
+        ),
       )
     )
       return false;
@@ -348,7 +361,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     if (
       writeInFlight.current ||
       !targets.every((target) =>
-        readEnvironmentScope(target.environment.environmentId, AuthSettingsWriteScope),
+        readEnvironmentScope(
+          target.environment.environmentId,
+          AuthSettingsWriteScope,
+          target.environment.connection.phase !== "connected",
+        ),
       )
     )
       return;

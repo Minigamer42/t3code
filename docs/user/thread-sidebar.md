@@ -53,6 +53,8 @@ On web and desktop, drag from **Settle**, **Un-settle** or **Wake** across sever
 
 ![Dragging down from one thread's Settle button selects the threads below it; releasing settles all of them and the Settled count goes up](./images/drag-to-settle.webp)
 
+Settings changes for offline environments stay on the device where you made them, survive restarting the app, and sync when that device reconnects. Older servers may require an update to accept a setting.
+
 ## Link a pull request
 
 Open PRs matching the branch link automatically. Right-click a PR link on web or desktop to link or unlink it. By default, seven idle days or a merged or closed PR can settle a thread. Other open linked PRs prevent PR-based settlement. Active work and pending input block automatic settlement.
