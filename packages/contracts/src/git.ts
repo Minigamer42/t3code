@@ -146,6 +146,7 @@ export const GitRunStackedActionInput = Schema.Struct({
   instructions: Schema.optional(TrimmedNonEmptyStringSchema.check(Schema.isMaxLength(10_000))),
   splitCommits: Schema.optional(Schema.Boolean),
   featureBranch: Schema.optional(Schema.Boolean),
+  branchName: Schema.optional(TrimmedNonEmptyStringSchema),
   expectedBranch: Schema.optional(Schema.NullOr(TrimmedNonEmptyStringSchema)),
   filePaths: Schema.optional(Schema.Array(GitFilePath).check(Schema.isMinLength(1))),
   threadId: Schema.optional(ThreadId),
