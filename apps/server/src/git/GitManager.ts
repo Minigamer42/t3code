@@ -5052,11 +5052,11 @@ export const make = Effect.gen(function* () {
               pushTarget?.viaPushRemote === true));
         const wantsPr = input.action === "create_pr" || input.action === "commit_push_pr";
 
-        if (input.forceWithLease && input.action !== "push") {
+        if (input.forceWithLease && input.action !== "push" && input.action !== "commit_push") {
           return yield* new GitManagerError({
             operation: "runStackedAction",
             cwd: input.cwd,
-            detail: "Force push with lease is only supported for push actions.",
+            detail: "Force push with lease is only supported for push and commit & push actions.",
           });
         }
 
