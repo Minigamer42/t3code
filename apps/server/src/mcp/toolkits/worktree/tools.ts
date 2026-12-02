@@ -8,6 +8,8 @@ import {
   WorktreeMcpFailure,
   WorktreeMcpHandoffInput,
   WorktreeMcpHandoffResult,
+  WorktreeMcpExistingHandoffInput,
+  WorktreeMcpExistingHandoffResult,
   WorktreeMcpStatusResult,
 } from "@t3tools/contracts/worktreeMcp";
 import * as Schema from "effect/Schema";
@@ -38,6 +40,22 @@ const WorktreeHandoffTool = Tool.make("t3_worktree_handoff", {
   dependencies,
 })
   .annotate(Tool.Title, "Hand off thread to a git worktree")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const WorktreeExistingHandoffTool = Tool.make("t3_worktree_handoff_existing", {
+  description:
+    "Move THIS running thread to an existing registered checkout of its project, or back to the project checkout. Preserve its files and branch; no checkout creation or setup. Call last in your turn: it ends this provider session. continuationPrompt resumes the same thread there automatically. Use only after obtaining any required shared-checkout lease.",
+  parameters: WorktreeMcpExistingHandoffInput,
+  success: WorktreeMcpExistingHandoffResult,
+  failure: WorktreeToolFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Hand off thread to an existing checkout")
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, true)
   .annotate(Tool.Idempotent, false)
@@ -89,6 +107,7 @@ const WorktreeListTool = Tool.make("t3_worktree_list", {
   .annotate(Tool.Destructive, false);
 export const WorktreeToolkit = Toolkit.make(
   WorktreeHandoffTool,
+  WorktreeExistingHandoffTool,
   WorktreeStatusTool,
   WorktreeListTool,
 );
