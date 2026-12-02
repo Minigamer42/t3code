@@ -3210,7 +3210,7 @@ export const layerWsRpc = (
         [WS_METHODS.gitStackManage]: (input) =>
           gitWorkflow.manageStack(input).pipe(
             Effect.tap((stack) =>
-              input.action === "untrack" || input.action === "abort"
+              input.action === "untrack" || input.action === "abort" || input.action === "update"
                 ? Effect.void
                 : linkStackPullRequests({
                     cwd: input.cwd,
@@ -3223,7 +3223,7 @@ export const layerWsRpc = (
                   ),
             ),
             Effect.tap(() =>
-              input.action !== "untrack" && input.action !== "abort"
+              input.action !== "untrack" && input.action !== "abort" && input.action !== "update"
                 ? refreshPushedPullRequests(
                     { cwd: input.cwd },
                     { push: { status: "pushed" } },
