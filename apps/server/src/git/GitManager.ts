@@ -2584,6 +2584,7 @@ export const make = Effect.gen(function* () {
   const resolveCommitAndBranchSuggestion = Effect.fn("resolveCommitAndBranchSuggestion")(
     function* (input: {
       cwd: string;
+      writerCwd?: string;
       branch: string | null;
       commitMessage?: string;
       includeBranch?: boolean;
@@ -2625,7 +2626,7 @@ export const make = Effect.gen(function* () {
 
       const generated = yield* textGeneration
         .generateCommitMessage({
-          cwd: input.cwd,
+          cwd: input.writerCwd ?? input.cwd,
           branch: input.branch,
           stagedSummary: limitContext(context.stagedSummary, 8_000),
           stagedPatch: limitContext(context.stagedPatch, 50_000),
@@ -4815,15 +4816,16 @@ export const make = Effect.gen(function* () {
         );
         const providers = yield* providerRegistry.getProviders;
         const context = yield* gitCore.readRangeContext(input.cwd, base, tip);
+        const writerCwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-layer-name-" });
         const suggestion = yield* resolveCommitAndBranchSuggestion({
           cwd: input.cwd,
-          branch:
-            input.expectedBranch ?? status.layers.find((layer) => layer.current)?.branch ?? null,
+          writerCwd,
+          branch: null,
           context: { stagedSummary: context.diffSummary, stagedPatch: context.diffPatch },
           includeBranch: true,
           settings: {
             projectId,
-            style: settings.sourceControlWritingStyle,
+            style: { ...settings.sourceControlWritingStyle, mode: "custom" },
             modelSelection: ServerSettings.resolveSourceControlWriterModelSelection(
               settings,
               providers,
@@ -4849,7 +4851,7 @@ export const make = Effect.gen(function* () {
           steps.map((step) => (step.id === tip ? { ...step, state: "completed" } : step)),
         );
         return name;
-      });
+      }, Effect.scoped);
       const updated = yield* branchStacks.manage(
         input,
         status.layers
