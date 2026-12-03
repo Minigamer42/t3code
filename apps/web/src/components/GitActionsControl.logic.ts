@@ -1,6 +1,6 @@
 import type { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@t3tools/contracts/orchestrationV2";
 import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
-import { getStackRestackRequired, getStackPushLabel, getStackHasMissingReviews } from "@t3tools/client-runtime/state/vcs";
+import { canCreateStackLayer, getStackRestackRequired, getStackPushLabel, getStackHasMissingReviews } from "@t3tools/client-runtime/state/vcs";
 import type { GitStackStatusResult } from "@t3tools/contracts/gitStack";
 import type {
   GitRunStackedActionResult,
@@ -233,19 +233,20 @@ export function buildMenuItems(
     (needsFeatureBranch || !isBehind) &&
     (gitStatus.hasUpstream || hasPrimaryRemote);
 
-  const branchItems: GitActionMenuItem[] = needsFeatureBranch
-    ? [
-        {
-          id: "branch",
-          label: "Create feature branch",
-          disabled: isBusy || !hasFeatureChanges,
-          icon: "branch",
-          kind: "run_action",
-          action: "create_branch",
-          featureBranch: true,
-        },
-      ]
-    : [];
+  const branchItems: GitActionMenuItem[] =
+    needsFeatureBranch || canCreateStackLayer(gitStatus, stack)
+      ? [
+          {
+            id: "branch",
+            label: "Create feature branch",
+            disabled: isBusy || !hasFeatureChanges,
+            icon: "branch",
+            kind: "run_action",
+            action: "create_branch",
+            featureBranch: true,
+          },
+        ]
+      : [];
   const commitItems: GitActionMenuItem[] = [
     {
       id: "commit",
