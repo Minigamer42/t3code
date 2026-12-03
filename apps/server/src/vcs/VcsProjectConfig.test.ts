@@ -15,7 +15,7 @@ const layerTest = VcsProjectConfig.layer.pipe(
 
 describe("VcsProjectConfig", () => {
   it.layer(layerTest)("discovers .t3code/vcs.json from nested workspaces", (it) => {
-    it.effect("returns the configured kind", () =>
+    it.effect("returns the configured kind and MR creation rules", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -28,13 +28,21 @@ describe("VcsProjectConfig", () => {
         yield* fileSystem.makeDirectory(nested, { recursive: true });
         yield* fileSystem.writeFileString(
           path.join(configDir, "vcs.json"),
-          JSON.stringify({ vcs: { kind: "jj" } }),
+          JSON.stringify({
+            vcs: { kind: "jj" },
+            mergeRequestCreation: {
+              always: { labels: ["priority::normal"], commands: ["/assign @maintainer"] },
+            },
+          }),
         );
 
         const config = yield* VcsProjectConfig.VcsProjectConfig;
         const kind = yield* config.resolveKind({ cwd: nested });
 
         assert.equal(kind, "jj");
+        assert.deepStrictEqual(yield* config.resolveMergeRequestCreation({ cwd: nested }), {
+          always: { labels: ["priority::normal"], commands: ["/assign @maintainer"] },
+        });
       }),
     );
   });
@@ -121,6 +129,7 @@ describe("VcsProjectConfig", () => {
         const hooks = yield* config.resolveHooks({ cwd: root });
 
         assert.deepStrictEqual(hooks, { afterPush: null });
+        assert.isNull(yield* config.resolveMergeRequestCreation({ cwd: root }));
       }),
     );
   });
@@ -231,7 +240,16 @@ describe("VcsProjectConfig", () => {
   });
 
   it.layer(layerTest)("falls back to auto when config JSON is malformed", (it) => {
-    it.effect("returns auto and logs the failed operation and path", () => {
+    it.effect.each([
+      "{not json",
+      JSON.stringify({
+        mergeRequestCreation: { always: { commands: ["echo not-a-quick-action"] } },
+      }),
+      JSON.stringify({
+        mergeRequestCreation: { always: { commands: ["/assign @maintainer\n/merge"] } },
+      }),
+      JSON.stringify({ mergeRequestCreation: { always: { labels: ["bug\n/merge"] } } }),
+    ])("returns auto and rejects creation rules for invalid config: %s", (raw) => {
       const messages: unknown[] = [];
       const logger = Logger.make<unknown, void>(({ message }) => {
         messages.push(message);
@@ -245,7 +263,7 @@ describe("VcsProjectConfig", () => {
         });
         const configDir = path.join(root, ".t3code");
         yield* fileSystem.makeDirectory(configDir, { recursive: true });
-        yield* fileSystem.writeFileString(path.join(configDir, "vcs.json"), "{not json");
+        yield* fileSystem.writeFileString(path.join(configDir, "vcs.json"), raw);
 
         const config = yield* VcsProjectConfig.VcsProjectConfig;
         const kind = yield* config.resolveKind({ cwd: root });
@@ -256,6 +274,10 @@ describe("VcsProjectConfig", () => {
           .resolveChangeRequestContext({ cwd: root })
           .pipe(Effect.result);
         assert.deepInclude(contextResult, { _tag: "Failure" });
+        const creationResult = yield* config
+          .resolveMergeRequestCreation({ cwd: root })
+          .pipe(Effect.result);
+        assert.deepInclude(creationResult, { _tag: "Failure" });
         assert.instanceOf(error, VcsProjectConfig.VcsProjectConfigError);
         assert.equal(
           error.message,
