@@ -107,14 +107,43 @@ export function resolveSidebarProjectScopeKey(input: {
   return group?.projectKey ?? (input.canClearMissingScope ? null : input.key);
 }
 
+export const sidebarEnvironmentScopeKey = (environmentId: string) => `environment:${environmentId}`;
+
+export function resolveSidebarScopeProjectKeys(input: {
+  groups: ReadonlyArray<
+    Pick<SidebarProjectSnapshot, "projectKey" | "memberProjectRefs" | "archived">
+  >;
+  keys: readonly string[];
+}): ReadonlySet<string> | null {
+  if (input.keys.length === 0) return null;
+  const selected = new Set(input.keys);
+  return new Set(
+    input.groups.flatMap((group) =>
+      group.memberProjectRefs.flatMap((ref) =>
+        (!group.archived && selected.has(group.projectKey)) ||
+        selected.has(sidebarEnvironmentScopeKey(ref.environmentId))
+          ? [`${ref.environmentId}:${ref.projectId}`]
+          : [],
+      ),
+    ),
+  );
+}
+
 export function resolveSidebarProjectScopeKeys(input: {
+  readonly environmentIds?: readonly EnvironmentId[];
   readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
   readonly keys: ReadonlyArray<string>;
   readonly settings?: ProjectGroupingSettings;
   readonly canClearMissingScope?: boolean;
 }): string[] {
   return [
-    ...new Set(input.keys.flatMap((key) => resolveSidebarProjectScopeKey({ ...input, key }) ?? [])),
+    ...new Set(
+      input.keys.flatMap((key) =>
+        input.environmentIds?.some((id) => sidebarEnvironmentScopeKey(id) === key)
+          ? [key]
+          : (resolveSidebarProjectScopeKey({ ...input, key }) ?? []),
+      ),
+    ),
   ];
 }
 

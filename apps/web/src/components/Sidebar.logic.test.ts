@@ -1,3 +1,8 @@
+import {
+  resolveSidebarScopeProjectKeys,
+  resolveSidebarProjectScopeKeys,
+  sidebarEnvironmentScopeKey,
+} from "../sidebarProjectGrouping";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { isThreadWorking as isSidebarThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
@@ -1680,5 +1685,54 @@ describe("shouldCreateNewThreadInCurrentProject", () => {
     expect(shouldCreateNewThreadInCurrentProject(false, 1, 3)).toBe(true);
     expect(shouldCreateNewThreadInCurrentProject(false, 0, 0)).toBe(true);
     expect(shouldCreateNewThreadInCurrentProject(true, 2, 2)).toBe(true);
+  });
+});
+
+describe("environment thread scope", () => {
+  it("scopes physical projects across repository groups and combines selections", () => {
+    const remote = EnvironmentId.make("remote");
+    const localRef = {
+      environmentId: localEnvironmentId,
+      projectId: ProjectId.make("local-project"),
+    };
+    const remoteRef = { environmentId: remote, projectId: ProjectId.make("remote-project") };
+    const archivedRef = { environmentId: remote, projectId: ProjectId.make("archived-project") };
+    const groups = [
+      { projectKey: "repo", memberProjectRefs: [localRef, remoteRef], archived: false },
+      { projectKey: "archived", memberProjectRefs: [archivedRef], archived: true },
+    ];
+    const resolve = (keys: string[]) => resolveSidebarScopeProjectKeys({ groups, keys });
+    expect(resolve([])).toBeNull();
+    expect(resolve([sidebarEnvironmentScopeKey(remote)])).toEqual(
+      new Set(["remote:remote-project", "remote:archived-project"]),
+    );
+    expect(resolve(["repo"])).toEqual(
+      new Set(["environment-local:local-project", "remote:remote-project"]),
+    );
+    expect(resolve([sidebarEnvironmentScopeKey(remote), "repo"])).toEqual(
+      new Set([
+        "environment-local:local-project",
+        "remote:remote-project",
+        "remote:archived-project",
+      ]),
+    );
+    expect(resolve([sidebarEnvironmentScopeKey("empty")])).toEqual(new Set());
+    const storedKeys = [sidebarEnvironmentScopeKey(remote)];
+    expect(
+      resolveSidebarProjectScopeKeys({
+        groups: [],
+        keys: storedKeys,
+        environmentIds: [remote],
+        canClearMissingScope: true,
+      }),
+    ).toEqual(storedKeys);
+    expect(
+      resolveSidebarProjectScopeKeys({
+        groups: [],
+        keys: storedKeys,
+        environmentIds: [],
+        canClearMissingScope: true,
+      }),
+    ).toEqual([]);
   });
 });

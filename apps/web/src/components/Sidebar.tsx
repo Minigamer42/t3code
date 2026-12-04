@@ -68,6 +68,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   FolderIcon,
+  ServerIcon,
   ListFilterIcon,
   PlusIcon,
   SettingsIcon,
@@ -112,6 +113,8 @@ import {
 import {
   projectGroupsSpanEnvironments,
   resolveSidebarProjectScopeKeys,
+  resolveSidebarScopeProjectKeys,
+  sidebarEnvironmentScopeKey,
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
@@ -829,7 +832,11 @@ function useSidebarLookups() {
     projectGroups.map((project) => [project.projectKey, project] as const),
   );
   const projectScopeItems = [
-    { value: "all", label: "All projects" },
+    { value: "all", label: "All threads" },
+    ...environments.map((environment) => ({
+      value: sidebarEnvironmentScopeKey(environment.environmentId),
+      label: environment.label,
+    })),
     ...pickableProjectGroups(projectGroups).map((project) => ({
       value: project.projectKey,
       label: project.displayName,
@@ -1083,6 +1090,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   const chosenProjectScopeKeys = resolveSidebarProjectScopeKeys({
     groups: projectGroups,
+    environmentIds: [...environmentLabelById.keys()],
     keys: persistedProjectScopeKeys,
     settings: projectGroupingSettings,
     canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
@@ -1090,16 +1098,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const chosenProjectGroups = scopeGroups.filter((project) =>
     chosenProjectScopeKeys.includes(project.projectKey),
   );
-  const chosenScopeProjectKeys =
-    chosenProjectGroups.length === 0
-      ? null
-      : new Set(
-          chosenProjectGroups.flatMap((project) =>
-            project.memberProjectRefs.map(
-              (projectRef) => `${projectRef.environmentId}:${projectRef.projectId}`,
-            ),
-          ),
-        );
+  const chosenScopeProjectKeys = resolveSidebarScopeProjectKeys({
+    groups: projectGroups,
+    keys: chosenProjectScopeKeys,
+  });
   const threads = useQuietThreadShells();
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
@@ -1183,12 +1185,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       projectScopeFilter.contains(item, query, (candidate) => candidate.label),
   });
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
-  const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
   const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
+  const scopedProjectRefs = projectGroups
+    .flatMap((project) => project.memberProjectRefs)
+    .filter((ref) => scopedProjectKeys?.has(`${ref.environmentId}:${ref.projectId}`));
   const threadSearch = useThreadSearch(
-    connectedEnvironmentIds,
+    scopedProjectKeys === null
+      ? connectedEnvironmentIds
+      : connectedEnvironmentIds.filter((id) =>
+          scopedProjectRefs.some((ref) => ref.environmentId === id),
+        ),
     threadSearchQuery,
-    scopedProjectGroups.length === 0
+    scopedProjectKeys === null
       ? {}
       : { projectIds: scopedProjectRefs.map((projectRef) => projectRef.projectId) },
   );
@@ -1340,10 +1348,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     delegatedUnderParent,
     routeRowThreadKey,
     folderGroups: boringSidebarEnabled
-      ? scopedProjectGroups.length === 0
-        ? // An archived project keeps a folder for its active threads, below the rest.
-          [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
-        : scopedProjectGroups
+      ? [...scopeGroups, ...projectGroups.filter((project) => project.archived)].filter(
+          (group) =>
+            scopedProjectKeys === null ||
+            group.memberProjectRefs.some((ref) =>
+              scopedProjectKeys.has(`${ref.environmentId}:${ref.projectId}`),
+            ),
+        )
       : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
@@ -3020,14 +3031,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     render={
                       <SidebarHeaderIconButton
                         label={
-                          scopedProjectGroups.length > 0
-                            ? `Filter threads by project: ${scopedProjectGroups.map((project) => project.displayName).join(", ")}`
-                            : "Filter threads by project"
+                          projectScopeKeys.length > 0
+                            ? `Filter threads: ${projectScopeItems
+                                .filter((item) => projectScopeKeys.includes(item.value))
+                                .map((item) => item.label)
+                                .join(", ")}`
+                            : "Filter threads by project or environment"
                         }
                       />
                     }
                   >
-                    {scopedProjectGroups.length > 1 ? (
+                    {projectScopeKeys.some((key) => key.startsWith("environment:")) ? (
+                      <ServerIcon className="size-4 text-primary" />
+                    ) : scopedProjectGroups.length > 1 ? (
                       <span className="flex shrink-0">
                         {scopedProjectGroups.slice(0, 2).map((project, index) => (
                           <span
@@ -3058,8 +3074,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     finalFocus={(closeType) => closeType === "keyboard"}
                   >
                     <ComboboxSearchInput
-                      aria-label="Search projects"
-                      placeholder="Search projects..."
+                      aria-label="Search projects and environments"
+                      placeholder="Search projects and environments..."
                       value={projectScopeMenuState.query}
                       onKeyDown={(event) => {
                         if (
@@ -3084,9 +3100,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         }
                         if (event.ctrlKey || event.altKey || event.metaKey) return;
                         if (event.shiftKey && event.key === "Enter") {
-                          if (!project) return;
+                          if (!scopeKey || scopeKey === "all") return;
                           event.preventDefault();
-                          toggleProjectScopeKey(project.projectKey);
+                          toggleProjectScopeKey(scopeKey);
                           return;
                         }
                         if (
@@ -3104,13 +3120,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         })
                       }
                     />
-                    <ComboboxEmpty>No matching projects.</ComboboxEmpty>
+                    <ComboboxEmpty>No matching projects or environments.</ComboboxEmpty>
                     <ComboboxList aria-multiselectable>
                       {(item: (typeof projectScopeItems)[number]) => {
                         const project = projectGroupByScopeKey.get(item.value) ?? null;
-                        const isSelected = project
-                          ? projectScopeKeys.includes(item.value)
-                          : projectScopeKeys.length === 0;
+                        const isEnvironment = item.value.startsWith("environment:");
+                        const isSelected =
+                          item.value === "all"
+                            ? projectScopeKeys.length === 0
+                            : projectScopeKeys.includes(item.value);
                         return (
                           <ComboboxItem
                             key={item.value}
@@ -3126,11 +3144,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <ProjectScopeRowIcon isSelected={isSelected}>
                               {project ? (
                                 <ProjectFavicon project={project} className="size-4 shrink-0" />
+                              ) : isEnvironment ? (
+                                <ServerIcon className="size-4 shrink-0" />
                               ) : (
                                 <FolderIcon className="size-4 shrink-0" />
                               )}
                             </ProjectScopeRowIcon>
                             <span className="min-w-0 truncate text-sm">{item.label}</span>
+                            {isEnvironment ? (
+                              <span className="ml-auto text-xs text-muted-foreground">
+                                Environment
+                              </span>
+                            ) : null}
                             {project && showProjectEnvironments ? (
                               <ProjectEnvironmentBadge
                                 group={project}
@@ -3170,8 +3195,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 }
                               />
                             ) : (
-                              // Keeps "All projects" as tall as the project rows.
-                              <span className="ml-auto size-7 shrink-0 sm:size-6" />
+                              // Keeps scope rows as tall as project rows.
+                              <span
+                                className={
+                                  isEnvironment
+                                    ? "size-7 shrink-0 sm:size-6"
+                                    : "ml-auto size-7 shrink-0 sm:size-6"
+                                }
+                              />
                             )}
                           </ComboboxItem>
                         );
@@ -3295,7 +3326,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             workingThreads.length +
             snoozedThreads.length ===
             0 &&
-          (settledCount === 0 || scopedProjectGroups.length > 0) ? (
+          (settledCount === 0 || projectScopeKeys.length > 0) ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
@@ -3309,13 +3340,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     Add project
                   </button>
                 </>
-              ) : scopedProjectGroups.length > 0 ? (
+              ) : projectScopeKeys.length > 0 ? (
                 <>
                   <span>
                     {`No ${settledCount > 0 ? "active threads" : "threads"} in ${
-                      scopedProjectGroups.length > 1
-                        ? "these projects"
-                        : scopedProjectGroups[0]!.displayName
+                      projectScopeKeys.length > 1
+                        ? "this filter"
+                        : (projectScopeItems.find((item) => item.value === projectScopeKeys[0])
+                            ?.label ?? "this filter")
                     }${settledCount > 0 ? "" : " yet"}`}
                   </span>
                   <button
@@ -3323,7 +3355,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     onClick={() => setProjectScopeKeys([])}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >
-                    Show all projects
+                    Show all threads
                   </button>
                 </>
               ) : (
