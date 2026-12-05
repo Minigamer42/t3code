@@ -7,6 +7,10 @@ import {
   buildSidebarProjectSnapshots,
   filterSidebarProjectScopeKeysByEnvironment,
   resolveSidebarProjectScope,
+  resolveSidebarProjectScopeKey,
+  sidebarEnvironmentScopeKey,
+  resolveSidebarScopeProjectKeys,
+  getSidebarProjectSettingsKey,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -249,5 +253,29 @@ describe("environment grouping", () => {
       environmentId: primaryEnvironmentId,
       id: fallbackPrimary.id,
     });
+
+    const scopedEntries = (scopeKeys: string[]) =>
+      buildSidebarProjectPickerEntries({
+        groups,
+        preferredProjectRef: { environmentId: primaryEnvironmentId, projectId: currentPrimary.id },
+        scopedProjectKeys: resolveSidebarScopeProjectKeys({ groups, keys: scopeKeys }),
+      });
+    const environmentKey = sidebarEnvironmentScopeKey(remoteEnvironmentId);
+    expect(scopedEntries([environmentKey]).map((entry) => entry.targetProject.id)).toEqual([
+      currentRemote.id,
+      destinationRemote.id,
+    ]);
+    expect(scopedEntries([environmentKey]).every((entry) => !entry.isPreferred)).toBe(true);
+    expect(
+      scopedEntries([environmentKey, destinationRepositoryIdentity.canonicalKey]).map(
+        (entry) => entry.targetProject.id,
+      ),
+    ).toEqual([destinationRemote.id]);
+    expect(
+      scopedEntries([destinationRepositoryIdentity.canonicalKey]).map(
+        (entry) => entry.targetProject.id,
+      ),
+    ).toEqual([destinationPrimary.id]);
+    expect(scopedEntries([sidebarEnvironmentScopeKey("missing")])).toEqual([]);
   });
 });

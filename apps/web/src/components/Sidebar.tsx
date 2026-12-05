@@ -135,6 +135,8 @@ import {
   resolveSidebarProjectScopeKey,
   resolveSidebarScopeProjectKeys,
   sidebarEnvironmentScopeKey,
+  sidebarProjectMatchesEnvironments,
+  selectSidebarScopeKeys,
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
@@ -1367,6 +1369,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : [...persistedProjectScopeKeys, key],
     ),
   );
+  const selectProjectScopeKey = useStableCallback((key: string, multiple = false) => {
+    setProjectScopeKeys(selectSidebarScopeKeys({ groups: projectGroups, keys: projectScopeKeys, key, multiple }));
+  });
   // The widened scope outlives the reveal, so it is written back to the persisted
   // scope. Route changes arrive from history, links and the palette, and only this
   // component holds the project groups that decide a widening, so no single
@@ -3585,6 +3590,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "new-thread-on-branch":
             if (isMobile) setOpenMobile(false);
             return newThreadOnBranch(thread, handleNewThread, messages);
+          case "filter-by-project":
+            if (threadProjectGroup) {
+              selectProjectScopeKey(
+                projectScopeKeys.includes(threadProjectGroup.projectKey)
+                  ? "all-projects"
+                  : threadProjectGroup.projectKey,
+              );
+            }
+            break;
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
             return;
