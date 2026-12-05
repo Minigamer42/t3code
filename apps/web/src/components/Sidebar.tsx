@@ -115,6 +115,8 @@ import {
   resolveSidebarProjectScopeKeys,
   resolveSidebarScopeProjectKeys,
   sidebarEnvironmentScopeKey,
+  sidebarProjectMatchesEnvironments,
+  selectSidebarScopeKeys,
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
@@ -832,11 +834,12 @@ function useSidebarLookups() {
     projectGroups.map((project) => [project.projectKey, project] as const),
   );
   const projectScopeItems = [
-    { value: "all", label: "All threads" },
+    { value: "all-environments", label: "All environments" },
     ...environments.map((environment) => ({
       value: sidebarEnvironmentScopeKey(environment.environmentId),
       label: environment.label,
     })),
+    { value: "all-projects", label: "All projects" },
     ...pickableProjectGroups(projectGroups).map((project) => ({
       value: project.projectKey,
       label: project.displayName,
@@ -1136,12 +1139,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
   const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
-  const toggleProjectScopeKey = (key: string) =>
+  const selectProjectScopeKey = (key: string, multiple = false) => {
     setProjectScopeKeys(
-      projectScopeKeys.includes(key)
-        ? projectScopeKeys.filter((candidate) => candidate !== key)
-        : [...projectScopeKeys, key],
+      selectSidebarScopeKeys({ groups: projectGroups, keys: projectScopeKeys, key, multiple }),
     );
+    if (key.startsWith("environment:") || key === "all-environments") {
+      dispatchProjectScopeMenu({ type: "query-changed", query: "" });
+    }
+  };
+  const toggleProjectScopeKey = (key: string) => selectProjectScopeKey(key, true);
   // The widened scope outlives the reveal, so it is written back to the persisted
   // scope. Route changes arrive from history, links and the palette, and only this
   // component holds the project groups that decide a widening, so no single
@@ -1169,7 +1175,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   // Pinning from a row keeps rows in place while the menu is open.
   const projectScopeItems = useOrderWhileOpen(
-    lookupProjectScopeItems,
+    lookupProjectScopeItems.filter((item) => {
+      const project = projectGroupByScopeKey.get(item.value);
+      return !project || sidebarProjectMatchesEnvironments(project, projectScopeKeys);
+    }),
     (item) => item.value,
     projectScopeMenuState.open,
   );
@@ -2707,10 +2716,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         switch (clicked.value) {
           case "filter-by-project":
             if (threadProjectGroup) {
-              setProjectScopeKeys(
+              selectProjectScopeKey(
                 projectScopeKeys.includes(threadProjectGroup.projectKey)
-                  ? []
-                  : [threadProjectGroup.projectKey],
+                  ? "all-projects"
+                  : threadProjectGroup.projectKey,
               );
             }
             return;
@@ -3013,18 +3022,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       return;
                     }
                     if (!item) return;
-                    if (item.value === "all") {
-                      setProjectScopeKeys([]);
-                    } else if (
-                      eventDetails.event instanceof MouseEvent &&
-                      eventDetails.event.shiftKey
+                    const multiple =
+                      eventDetails.event instanceof MouseEvent && eventDetails.event.shiftKey;
+                    if (
+                      multiple ||
+                      item.value.startsWith("environment:") ||
+                      item.value === "all-environments"
                     ) {
-                      // Canceling skips Base UI's commit, which would freeze the search query, and its close.
+                      // Keep the picker searchable while choosing environments or multiple projects.
                       eventDetails.cancel();
-                      toggleProjectScopeKey(item.value);
-                    } else {
-                      setProjectScopeKeys([item.value]);
                     }
+                    selectProjectScopeKey(item.value, multiple);
                   }}
                 >
                   <ComboboxTrigger
@@ -3128,7 +3136,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         const isSelected =
                           item.value === "all"
                             ? projectScopeKeys.length === 0
-                            : projectScopeKeys.includes(item.value);
+                            : item.value === "all-projects"
+                              ? projectScopeKeys.every((key) => key.startsWith("environment:"))
+                              : item.value === "all-environments"
+                                ? projectScopeKeys.every((key) => !key.startsWith("environment:"))
+                                : projectScopeKeys.includes(item.value);
                         return (
                           <ComboboxItem
                             key={item.value}

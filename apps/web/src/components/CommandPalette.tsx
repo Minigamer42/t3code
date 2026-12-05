@@ -117,7 +117,7 @@ import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
-import { projectEnvironment } from "../state/projects";
+import { projectEnvironment, environmentProjects } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
 import { threadEnvironment } from "../state/threads";
@@ -139,6 +139,7 @@ import {
 } from "../state/environments";
 import {
   useAnyEnvironmentHiding,
+  useAllEnvironmentProjectSnapshotsReady,
   useDelegatedUnderParent,
   useHiddenThreadKeys,
   useEnvironmentThreadRefs,
@@ -275,7 +276,14 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
+import {
+  buildSidebarProjectPickerEntries,
+  resolveSidebarProjectScopeKeys,
+  resolveSidebarScopeProjectKeys,
+  buildSidebarProjectSnapshots,
+  sidebarEnvironmentScopeKey,
+} from "../sidebarProjectGrouping";
+import { useUiStateStore } from "../uiStateStore";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
@@ -565,12 +573,45 @@ function OpenCommandPaletteDialog(props: {
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
   });
+  const persistedProjectScopeKeys = useUiStateStore((store) => store.sidebarProjectScopeKeys);
+  const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
+  const allProjectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
+  const scopeGroups = buildSidebarProjectSnapshots({
+    projects,
+    settings: clientSettings,
+    primaryEnvironmentId,
+    groupScratchProjects: true,
+    resolveEnvironmentLabel: (id) => environmentLabelById.get(id) ?? null,
+  });
+  const archivedProjectKeys = new Set(
+    scopeGroups.filter((group) => group.archived).map((group) => group.projectKey),
+  );
+  const projectScopeKeys = resolveSidebarProjectScopeKeys({
+    groups: scopeGroups,
+    environmentIds: environments.map((environment) => environment.environmentId),
+    keys: persistedProjectScopeKeys,
+    settings: clientSettings,
+    canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+  }).filter((key) => !archivedProjectKeys.has(key));
+  const scopedProjectKeys = resolveSidebarScopeProjectKeys({
+    groups: scopeGroups,
+    keys: projectScopeKeys,
+  });
+  const newThreadPickerEntries = buildSidebarProjectPickerEntries({
+    groups: pickableProjectGroups(projectGroups),
+    preferredProjectRef: contextualProjectRef,
+    scopedProjectKeys,
+  });
+  const newThreadPickerProjects = newThreadPickerEntries.map(({ group, targetProject }) => ({
+    ...targetProject,
+    displayName: group.displayName,
+  }));
   const pickerProjects = projectPickerEntries.map(({ group, targetProject }) => ({
     ...targetProject,
     displayName: group.displayName,
   }));
   const projectGroupByTargetKey = new Map(
-    projectPickerEntries.map(({ group, targetProject }) => [
+    [...projectPickerEntries, ...newThreadPickerEntries].map(({ group, targetProject }) => [
       `${targetProject.environmentId}:${targetProject.id}`,
       group,
     ]),
@@ -706,6 +747,32 @@ function OpenCommandPaletteDialog(props: {
     activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
   const currentProjectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
   const scratchTargetEnvironmentId = scratchEnvironmentId(currentProjectEnvironmentId);
+  const selectedEnvironmentKeys = new Set(
+    projectScopeKeys.filter((key) => key.startsWith("environment:")),
+  );
+  const hasProjectScope = projectScopeKeys.some((key) => !key.startsWith("environment:"));
+  const newThreadScratchEnvironments = environments.filter(
+    (environment) =>
+      (selectedEnvironmentKeys.size === 0 ||
+        selectedEnvironmentKeys.has(sidebarEnvironmentScopeKey(environment.environmentId))) &&
+      scratchWorkspaceRootFor(environment.environmentId) !== null &&
+      (!hasProjectScope ||
+        newThreadPickerEntries.some(({ group }) =>
+          group.memberProjects.some(
+            (project) =>
+              project.environmentId === environment.environmentId &&
+              isScratchProject(project, scratchWorkspaceRootFor(project.environmentId)),
+          ),
+        )),
+  );
+  const newThreadScratchEnvironmentId =
+    newThreadScratchEnvironments.find(
+      (environment) => environment.environmentId === scratchTargetEnvironmentId,
+    )?.environmentId ??
+    (selectedEnvironmentKeys.size > 0
+      ? (newThreadScratchEnvironments[0]?.environmentId ?? null)
+      : null);
+
   const supportsTriage = (environmentId: EnvironmentId | null) =>
     environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
       ?.environment.capabilities.triage === true;
@@ -862,9 +929,9 @@ function OpenCommandPaletteDialog(props: {
       const currentEntry =
         currentProjectId === null
           ? undefined
-          : projectPickerEntries.find((entry) => entry.isPreferred);
+          : newThreadPickerEntries.find((entry) => entry.isPreferred);
       const projectItems = buildNewThreadInProjectItems({
-        projects: pickerProjects.filter((project) => !isScratch(project)),
+        projects: newThreadPickerProjects.filter((project) => !isScratch(project)),
         currentProjectKey: currentEntry
           ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
           : null,
@@ -872,25 +939,23 @@ function OpenCommandPaletteDialog(props: {
         locationByEnvironmentId: projectEnvironmentLocationById,
         pin: projectPin,
         runProject: async (project) => {
-          const group = projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
-          const contextualRefBelongsToGroup =
-            contextualProjectRef !== null &&
-            group?.memberProjectRefs.some(
-              (projectRef) =>
-                projectRef.environmentId === contextualProjectRef.environmentId &&
-                projectRef.projectId === contextualProjectRef.projectId,
-            );
+          const isPreferred = newThreadPickerEntries.some(
+            (entry) =>
+              entry.isPreferred &&
+              entry.targetProject.environmentId === project.environmentId &&
+              entry.targetProject.id === project.id,
+          );
           await handleNewThread(
-            contextualRefBelongsToGroup
+            isPreferred && contextualProjectRef
               ? contextualProjectRef
               : scopeProjectRef(project.environmentId, project.id),
           );
         },
       });
-      if (scratchTargetEnvironmentId === null) return projectItems;
+      if (newThreadScratchEnvironmentId === null) return projectItems;
 
       const noProjectIndex = newThreadNoProjectIndex(
-        projectPickerEntries.map(({ group, targetProject, isPreferred }) => ({
+        newThreadPickerEntries.map(({ group, targetProject, isPreferred }) => ({
           isScratch: isScratchProject(
             targetProject,
             scratchWorkspaceRootFor(targetProject.environmentId),
@@ -908,7 +973,7 @@ function OpenCommandPaletteDialog(props: {
           title: "No project",
           icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
           shortcutCommand: "chat.newWithoutProject" as const,
-          run: () => startScratchThread(scratchTargetEnvironmentId),
+          run: () => startScratchThread(newThreadScratchEnvironmentId),
         },
         ...projectItems.slice(noProjectIndex),
       ];
