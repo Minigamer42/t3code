@@ -128,6 +128,7 @@ export interface RightPanelTabsProps {
   terminalLabelsById: ReadonlyMap<string, string>;
   onActivate: (surface: RightPanelSurface) => void;
   onRenameDevice?: (surfaceId: string, title: string) => void;
+  onPromoteSideChat?: ((threadId: ThreadId) => void) | undefined;
   onCloseSurface: (surface: RightPanelSurface) => void;
   onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
@@ -210,6 +211,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
 } as const;
 
 type TabContextMenuAction =
+  | "promote-side-chat"
   | "rename"
   | "copy-path"
   | "toggle-mute"
@@ -1183,6 +1185,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
     if (surfaceIndex < 0) return;
 
     const items: ContextMenuItem<TabContextMenuAction>[] = [];
+    if (surface.kind === "side-chat" && props.onPromoteSideChat) {
+      items.push({ id: "promote-side-chat", label: "Promote to thread" });
+    }
     if (surface.kind === "device" && props.onRenameDevice)
       items.push({ id: "rename", label: "Rename" });
     if (surface.kind === "file" && surface.attachment === undefined) {
@@ -1221,6 +1226,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
 
     const action = await api.contextMenu.show(items, { x: event.clientX, y: event.clientY });
     switch (action) {
+      case "promote-side-chat":
+        if (surface.kind === "side-chat") props.onPromoteSideChat?.(surface.threadId);
+        break;
       case "rename":
         setRenamingDevice(surface.id);
         break;

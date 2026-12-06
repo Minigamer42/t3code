@@ -325,6 +325,10 @@ You can also choose **Side chat** from the **+** menu in the right panel. The si
 chat opens as a tab there, with its own composer. Side chats do not show in the
 sidebar. Find one again under **Side chats** in thread details.
 
+To keep a side chat as a regular thread, right-click its tab and choose **Promote
+to thread**. It opens in the sidebar with its conversation intact and remains
+available if you delete the original thread.
+
 A side chat works in the same folder as the thread and starts with the permissions,
 model, and reasoning level shown in the thread's composer, including for its first
 reply. Change them for an individual side chat in its composer. Later changes to the

@@ -4923,6 +4923,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   branchPullRequest: null,
                 }
               : {}),
+            ...(command.promoteSideChat === true && thread.lineage.sideChat === true
+              ? { lineage: { ...thread.lineage, sideChat: false } }
+              : {}),
             ...(command.title === undefined ? {} : { title: command.title }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&

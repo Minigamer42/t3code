@@ -2854,6 +2854,26 @@ export default function ChatView(props: ChatViewProps) {
                   )
                 ? "Available once the thread's worktree is set up."
                 : null;
+  const promoteSideChatStable = useStableCallback(async (sideThreadId: ThreadId) => {
+    if (!activeThreadRef) return;
+    const parentRef = activeThreadRef;
+    const result = await updateThreadMetadata({
+      environmentId: parentRef.environmentId,
+      input: { threadId: sideThreadId, promoteSideChat: true },
+    });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        setThreadError(parentRef.threadId, "Could not promote the side chat.");
+      }
+      return;
+    }
+    useRightPanelStore.getState().closeSurface(parentRef, `side-chat:${sideThreadId}`);
+    if (currentRouteThreadKeyRef.current !== scopedThreadKey(parentRef)) return;
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(scopeThreadRef(parentRef.environmentId, sideThreadId)),
+    });
+  });
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   const sendSideChatStable = useStableCallback((prompt: string) => sideChat.open(prompt));
   const { onConfirmRevertStable, onForkFromRunStable, onRevertTimelineTurnStable } =
@@ -4018,6 +4038,11 @@ export default function ChatView(props: ChatViewProps) {
           desktopByTabId={activePreviewState.desktopByTabId}
           previewRuntimeTabId={resolvePreviewRuntimeTabId}
           terminalLabelsById={activeTerminalLabelsById}
+          onPromoteSideChat={
+            canOperateThread && serverConfig?.environment.capabilities.promoteSideChats === true
+              ? promoteSideChatStable
+              : undefined
+          }
           onActivate={activateRightPanelSurfaceStable}
           onCloseSurface={closeRightPanelSurfaceStable}
           onRenameDevice={(surfaceId, title) => {
