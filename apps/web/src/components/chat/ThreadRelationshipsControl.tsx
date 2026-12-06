@@ -749,10 +749,12 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     active = [],
     previous = [],
     sideChats = [],
+    settledSideChats = [],
   } = Arr.groupBy(visibleRelationships, ({ threadId, edge }) => {
     const isParent = isParentThreadRelationship(edge, props.threadId);
-    if (!isParent && graph.nodes.get(threadId)?.thread?.lineage.sideChat === true)
-      return "sideChats";
+    const thread = graph.nodes.get(threadId)?.thread;
+    if (!isParent && thread?.lineage.sideChat === true)
+      return thread.settledOverride === "settled" ? "settledSideChats" : "sideChats";
     if (edge.kind !== "subagent" || isParent) return "related";
     return isFinishedAgentStatus(edge.status) ? "previous" : "active";
   });
@@ -839,8 +841,9 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       threadHasSubagents ||
       delegatedFrom !== undefined ||
       // Disconnect lives in this heading, so a thread with only side chats still shows it.
-      (canDetach && sideChats.length > 0));
-  const sideChatsVisible = props.showSideChats && sideChats.length > 0;
+      (canDetach && (sideChats.length > 0 || settledSideChats.length > 0)));
+  const sideChatsVisible =
+    props.showSideChats && (sideChats.length > 0 || settledSideChats.length > 0);
   const runningSideChats = sideChats.filter(({ edge }) => edge.status === "running").length;
 
   if (!lineageVisible && !sideChatsVisible) {
@@ -1353,6 +1356,14 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
             label={null}
             rows={sideChats}
             expanded
+          >
+            {(visibleRows) => visibleRows.map(renderRelationshipRow)}
+          </ThreadLineageGroup>
+          <ThreadLineageGroup
+            key={`${scopedThreadKey(ref)}:settled-side-chats`}
+            label="Settled side chats"
+            rows={settledSideChats}
+            expanded={false}
           >
             {(visibleRows) => visibleRows.map(renderRelationshipRow)}
           </ThreadLineageGroup>

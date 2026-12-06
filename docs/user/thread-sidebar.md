@@ -77,3 +77,7 @@ On web or desktop send `/side <question>` or `/btw <question>`, or select reply 
 ![The right panel, highlighted, open beside a thread. Its + button opens a new tab: Browser, Terminal, Files, Diff, Pull request, Linked items, Device, or Side chat](./images/right-panel.webp)
 
 Side chats and [subagents](./subagents.md) open beside the thread. Cmd/Ctrl-click to open in the main view. Change the default in **Settings → Chat**. For a separate desktop window enable **Settings → Labs → Thread pop-out windows** and choose **Pop out into window** from the thread menu.
+
+Choose **Settle** at the top of a side chat to close it and move it out of the active list. Expand
+**Settled side chats** in thread details to open it again; choose **Un-settle** to return it. On mobile,
+tap **Settled** in the side-chat row.
