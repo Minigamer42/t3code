@@ -81,3 +81,7 @@ Side chats and [subagents](./subagents.md) open beside the thread. Cmd/Ctrl-clic
 Choose **Settle** at the top of a side chat to close it and move it out of the active list. Expand
 **Settled side chats** in thread details to open it again; choose **Un-settle** to return it. On mobile,
 tap **Settled** in the side-chat row.
+
+To keep a side chat as a regular thread, right-click its tab and choose **Promote
+to thread**. It opens in the sidebar with its conversation intact and remains
+available if you delete the original thread.

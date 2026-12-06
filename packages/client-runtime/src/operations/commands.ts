@@ -159,6 +159,7 @@ export interface VisitThreadInput extends ThreadCommandInput {
 export type MarkThreadUnreadInput = ThreadCommandInput;
 
 export interface UpdateThreadMetadataInput extends ThreadCommandInput {
+  readonly promoteSideChat?: true;
   readonly projectId?: ProjectId;
   readonly expectedIdle?: boolean;
   readonly limitRecovery?:
@@ -910,6 +911,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
     const commandId = yield* allocateCommandId(input);
     let result = null;
     if (
+      input.promoteSideChat === true ||
       input.projectId !== undefined ||
       input.title !== undefined ||
       input.branch !== undefined ||
@@ -920,6 +922,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
     ) {
       result = yield* dispatch({
         type: "thread.metadata.update",
+        ...(input.promoteSideChat ? { promoteSideChat: true } : {}),
         ...(input.limitRecovery === undefined ? {} : { limitRecovery: input.limitRecovery }),
         commandId,
         threadId: input.threadId,
