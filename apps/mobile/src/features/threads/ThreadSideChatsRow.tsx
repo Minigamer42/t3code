@@ -1,4 +1,5 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -17,6 +18,10 @@ export function ThreadSideChatsRow(props: {
 }) {
   const sideChats = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
   const openLinkedThread = useOpenLinkedThread();
+  const [showSettled, setShowSettled] = useState(false);
+  const active = sideChats.filter((thread) => thread.settledOverride !== "settled");
+  const settled = sideChats.filter((thread) => thread.settledOverride === "settled");
+  const visible = showSettled ? [...active, ...settled] : active;
   if (sideChats.length === 0) return null;
   return (
     <View
@@ -33,7 +38,20 @@ export function ThreadSideChatsRow(props: {
       <Text className="text-xs text-foreground-muted">Side chats</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-1">
         <View className="flex-row gap-1 pr-4">
-          {sideChats.map((sideChat) => {
+          {settled.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Settled side chats"
+              accessibilityState={{ expanded: showSettled }}
+              className="justify-center rounded-full bg-subtle px-2.5 py-1"
+              onPress={() => setShowSettled(!showSettled)}
+            >
+              <Text className="text-xs text-foreground-muted">
+                {showSettled ? "Hide settled" : `Settled (${settled.length})`}
+              </Text>
+            </Pressable>
+          ) : null}
+          {visible.map((sideChat) => {
             const needs =
               sideChat.hasPendingApprovals || sideChat.pendingSubagentRequest === "approval"
                 ? "approval"

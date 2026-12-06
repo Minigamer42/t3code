@@ -333,6 +333,11 @@ parent do not change existing side chats.
 To use what you learned, choose **Bring back**. The thread gets the side chat with
 your next message there. Bring back is available while the thread is idle.
 
+Choose **Settle** at the top of a side chat to close it and move it out of the
+active side-chat list. Expand **Settled side chats** in thread details to open it
+again; choose **Un-settle** to return it to the active list. On mobile, tap
+**Settled** in the side-chat row to find settled chats.
+
 Closing a side chat you never sent a message in deletes it. To delete one you used,
 choose **Delete** at the top of the side chat. Deleting a thread also deletes its
 side chats.
