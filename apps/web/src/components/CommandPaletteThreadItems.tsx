@@ -12,7 +12,7 @@ import {
   pickedQuery,
   rankMessageMatches,
 } from "@t3tools/shared/paletteSearch";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId, ScopedProjectRef } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { MessageSquareIcon } from "lucide-react";
@@ -66,11 +66,19 @@ function useProviderEntryByEnvironmentAndInstanceId() {
   );
 }
 
-function useConnectedThreadSearch(query: string) {
+function useConnectedThreadSearch(
+  query: string,
+  scopedProjectRefs: ReadonlyArray<ScopedProjectRef> | null,
+) {
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const environmentIds: ReadonlyArray<EnvironmentId> = environments
-    .filter((environment) => environment.connection.phase === "connected")
+    .filter(
+      (environment) =>
+        environment.connection.phase === "connected" &&
+        (scopedProjectRefs === null ||
+          scopedProjectRefs.some((ref) => ref.environmentId === environment.environmentId)),
+    )
     .map((environment) => environment.environmentId);
   // The palette matches environment names when there are several; older rows must match the same.
   const environmentLabels =
@@ -82,11 +90,12 @@ function useConnectedThreadSearch(query: string) {
           }),
         )
       : undefined;
-  return useThreadSearch(
-    environmentIds,
-    query,
-    environmentLabels === undefined ? {} : { environmentLabels },
-  );
+  return useThreadSearch(environmentIds, query, {
+    ...(environmentLabels === undefined ? {} : { environmentLabels }),
+    ...(scopedProjectRefs === null
+      ? {}
+      : { projectIds: [...new Set(scopedProjectRefs.map((ref) => ref.projectId))] }),
+  });
 }
 
 /**
@@ -96,14 +105,15 @@ function useConnectedThreadSearch(query: string) {
 export function useCommandPaletteThreadItems(input: {
   readonly activeThread: { readonly environmentId: EnvironmentId; readonly id: ThreadId } | null;
   readonly threadSearchQuery: string;
+  readonly scopedProjectRefs: ReadonlyArray<ScopedProjectRef> | null;
 }) {
-  const { activeThread, threadSearchQuery } = input;
+  const { activeThread, threadSearchQuery, scopedProjectRefs } = input;
   const navigate = useNavigate();
   const threads = useVisibleThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useProviderEntryByEnvironmentAndInstanceId();
-  const messageSearch = useConnectedThreadSearch(threadSearchQuery);
+  const messageSearch = useConnectedThreadSearch(threadSearchQuery, scopedProjectRefs);
   const { projectByKey } = useProjectLookups();
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   // Ranking is relative to when the palette opened, so rows do not reorder as time passes.
@@ -112,6 +122,7 @@ export function useCommandPaletteThreadItems(input: {
   const { environments } = useEnvironments();
   const threadItems = buildThreadActionItems({
     threads,
+    scopedProjectRefs,
     delegatedUnderParent,
     ...(environments.length > 1
       ? {

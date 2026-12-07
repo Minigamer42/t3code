@@ -597,6 +597,12 @@ function OpenCommandPaletteDialog(props: {
     groups: scopeGroups,
     keys: projectScopeKeys,
   });
+  const scopedProjectRefs =
+    scopedProjectKeys === null
+      ? null
+      : scopeGroups
+          .flatMap((group) => group.memberProjectRefs)
+          .filter((ref) => scopedProjectKeys.has(`${ref.environmentId}:${ref.projectId}`));
   const newThreadPickerEntries = buildSidebarProjectPickerEntries({
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: contextualProjectRef,
@@ -996,7 +1002,11 @@ function OpenCommandPaletteDialog(props: {
     threadMessageItems,
     now: searchNow,
     isSearchPending: isThreadSearchPending,
-  } = useCommandPaletteThreadItems({ activeThread: activeThread ?? null, threadSearchQuery });
+  } = useCommandPaletteThreadItems({
+    activeThread: activeThread ?? null,
+    threadSearchQuery,
+    scopedProjectRefs,
+  });
   // Recent means used recently: written in or opened, whichever is later. The
   // open thread would always lead that list, so it is left out.
   const activeThreadValue = activeThread

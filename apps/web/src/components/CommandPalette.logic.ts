@@ -20,6 +20,7 @@ import {
 } from "@t3tools/client-runtime/operations/projects";
 import {
   type ScopedThreadRef,
+  type ScopedProjectRef,
   type EnvironmentId,
   type ProjectId,
   type EnvironmentMachineKind,
@@ -430,6 +431,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
   threads: ReadonlyArray<TThread>;
   activeThread?: Pick<Thread, "environmentId" | "id">;
   projectByKey: ReadonlyMap<string, Pick<Project, "title">>;
+  scopedProjectRefs?: ReadonlyArray<ScopedProjectRef> | null;
   icon: ReactNode;
   renderLeadingContent?: (thread: TThread) => ReactNode;
   renderTrailingContent?: (thread: TThread) => ReactNode;
@@ -441,10 +443,16 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
   delegatedUnderParent?: ReadonlySet<string>;
 }): CommandPaletteActionItem[] {
   const delegatedUnderParent = input.delegatedUnderParent ?? NO_THREAD_KEYS;
+  const scopedProjectKeys =
+    input.scopedProjectRefs == null
+      ? null
+      : new Set(input.scopedProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`));
   // Callers order these: recents by last use, search results by rank.
   const visibleThreads = input.threads.filter(
     (thread) =>
       thread.archivedAt === null &&
+      (scopedProjectKeys === null ||
+        scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`)) &&
       !isShownUnderParent(
         { environmentId: thread.environmentId, threadId: thread.id },
         thread.lineage,

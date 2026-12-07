@@ -182,6 +182,31 @@ describe("buildThreadActionItems", () => {
     const remoteItem = items.find((item) => item.description === "Remote project · Current thread");
     await remoteItem?.run();
     expect(runThread).toHaveBeenCalledWith(remote);
+    const otherProject = makeThread({
+      environmentId: remote.environmentId,
+      id: ThreadId.make("other-thread"),
+      projectId: ProjectId.make("other-project"),
+    });
+    const scopedItems = (
+      scopedProjectRefs: ReadonlyArray<{
+        environmentId: EnvironmentId;
+        projectId: ProjectId;
+      }> | null,
+    ) =>
+      buildThreadActionItems({
+        threads: [local, remote, otherProject],
+        projectByKey: new Map(),
+        scopedProjectRefs,
+        icon: null,
+        runThread,
+      });
+    expect(scopedItems(null)).toHaveLength(3);
+    expect(
+      scopedItems([{ environmentId: remote.environmentId, projectId: remote.projectId }]).map(
+        (item) => item.value,
+      ),
+    ).toEqual([`thread:${remote.environmentId}:${remote.id}`]);
+    expect(scopedItems([])).toEqual([]);
   });
 
   it("ranks thread title matches ahead of contextual project-name matches", () => {
