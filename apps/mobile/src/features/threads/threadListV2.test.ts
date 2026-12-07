@@ -1758,6 +1758,52 @@ describe("Working section beta", () => {
     expect(off.workingCount).toBe(0);
   });
 
+  it("separates watching threads, retains the selected collapsed row, and returns it when resumed", () => {
+    const watched = {
+      ...finishedAt("watched", NOW),
+      pendingBackgroundTasks: [{ taskId: "mr", kind: "monitor" as const }],
+    };
+    const pinned = { ...watched, id: ThreadId.make("pinned"), pinnedAt: NOW };
+    const settled = {
+      ...watched,
+      id: ThreadId.make("settled"),
+      settledOverride: "settled" as const,
+    };
+    const snoozed = {
+      ...watched,
+      id: ThreadId.make("snoozed"),
+      snoozedAt: NOW,
+      snoozedUntil: "2099-01-01T00:00:00.000Z",
+    };
+    const collapsed = build({
+      threads: [watched, pinned, settled, snoozed],
+      settledShelfExpanded: false,
+    });
+    expect(collapsed.watchingCount).toBe(1);
+    expect(ids(collapsed)).toEqual(["pinned"]);
+    const selected = build({
+      threads: [watched],
+      selectedThreadKey: `${watched.environmentId}:${watched.id}`,
+    });
+    expect(ids(selected)).toEqual(["watched"]);
+    const expanded = build({ threads: [watched], watchingShelfExpanded: true });
+    const rows = buildThreadListV2ListItems({
+      items: expanded.items,
+      pendingTasks: [],
+      watchingCount: expanded.watchingCount,
+      watchingShelfHeaderIndex: expanded.watchingShelfHeaderIndex,
+      watchingShelfExpanded: true,
+    });
+    expect(rows.map((row) => row.type)).toEqual(["v2-watching-shelf", "v2-thread"]);
+    const resumed = build({
+      threads: [{ ...watched, runtime: running }],
+      workingShelfExpanded: true,
+    });
+    expect(resumed.watchingCount).toBe(0);
+    expect(resumed.workingCount).toBe(1);
+    expect(build({ threads: [{ ...watched, pendingBackgroundTasks: [] }] }).watchingCount).toBe(0);
+  });
+
   it("keeps an inactive row in Working during the shared grace and returns it on expiry", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(NOW));

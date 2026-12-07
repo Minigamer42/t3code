@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   createInboxReturnTracker,
   isThreadWorking,
+  isThreadWatching,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "./threadInbox.ts";
@@ -260,4 +261,42 @@ describe("sortWorkingThreadsBySend", () => {
       sortWorkingThreadsBySend([launched, sentFirst, sentLast]).map((thread) => thread.id),
     ).toEqual(["sent-last", "sent-first", "launched"]);
   });
+});
+
+it("groups completed monitors only while no turn or user response is pending", () => {
+  const watching = {
+    ...thread("watch", false),
+    latestRun: {
+      runId: RunId.make("completed"),
+      status: "completed" as const,
+      requestedAt: "2026-06-01T00:00:00.000Z",
+      startedAt: "2026-06-01T00:00:00.000Z",
+      completedAt: "2026-06-01T00:01:00.000Z",
+      assistantMessageId: null,
+    },
+    pendingBackgroundTasks: [{ taskId: "watch", kind: "monitor" as const }],
+  };
+  expect(isThreadWatching(watching)).toBe(true);
+  expect(isThreadWatching({ ...watching, runtime: thread("watch", true).runtime })).toBe(false);
+  expect(isThreadWatching({ ...watching, pendingBackgroundTasks: [] })).toBe(false);
+  expect(isThreadWatching({ ...watching, hasPendingApprovals: true })).toBe(false);
+  expect(isThreadWatching({ ...watching, hasPendingUserInput: true })).toBe(false);
+  expect(
+    isThreadWatching({ ...watching, latestRun: { ...watching.latestRun, status: "failed" } }),
+  ).toBe(false);
+  expect(
+    isThreadWatching({
+      ...watching,
+      pendingBackgroundTasks: [{ taskId: "command", kind: "command" }],
+    }),
+  ).toBe(false);
+  expect(
+    isThreadWatching({
+      ...watching,
+      pendingBackgroundTasks: [
+        ...watching.pendingBackgroundTasks,
+        { taskId: "child", kind: "subagent" },
+      ],
+    }),
+  ).toBe(false);
 });
