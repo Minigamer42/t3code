@@ -252,6 +252,7 @@ const decodeCodexBackgroundTerminalsListResponse = Schema.decodeUnknownEffect(
 );
 // Initialize normally answers in under a second; leave room for a slow first launch.
 const CODEX_INITIALIZE_TIMEOUT = "30 seconds";
+const CODEX_THREAD_LOAD_TIMEOUT = "60 seconds";
 const CodexThreadSampleResponse = Schema.Struct({ text: Schema.NullOr(Schema.String) });
 const decodeCodexThreadSampleResponse = Schema.decodeUnknownEffect(CodexThreadSampleResponse);
 export const CODEX_PROMPT_SUGGESTION_PROMPT =
@@ -2000,19 +2001,37 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         >();
         const initialized = yield* Ref.make(false);
         // After a timeout the session is retiring; waiters must not re-send to the hung app-server.
-        const initializeTimeout = yield* Ref.make<
+        const sessionFailure = yield* Ref.make<
           ProviderAdapter.ProviderAdapterEventStreamError | undefined
         >(undefined);
+        const requestTimeout = (
+          method: string,
+          duration: "30 seconds" | "60 seconds" = CODEX_THREAD_LOAD_TIMEOUT,
+        ) =>
+          Effect.timeoutOrElse({
+            duration,
+            orElse: () => {
+              const error = new ProviderAdapter.ProviderAdapterEventStreamError({
+                driver: CODEX_PROVIDER,
+                providerSessionId: input.providerSessionId,
+                cause: `Codex app-server did not answer ${method} within ${duration}.`,
+              });
+              return Ref.set(sessionFailure, error).pipe(
+                Effect.andThen(Queue.fail(events, error)),
+                Effect.andThen(Effect.fail(error)),
+              );
+            },
+          });
         // Codex rejects a second initialize on the shared app-server.
         const initializePermit = yield* Semaphore.make(1);
         const ensureInitialized = initializePermit.withPermit(
           Effect.gen(function* () {
+            const timedOut = yield* Ref.get(sessionFailure);
+            if (timedOut !== undefined) return yield* timedOut;
             const alreadyInitialized = yield* Ref.get(initialized);
             if (alreadyInitialized) {
               return;
             }
-            const timedOut = yield* Ref.get(initializeTimeout);
-            if (timedOut !== undefined) return yield* timedOut;
 
             const userAgent = yield* client
               .request("initialize", {
@@ -2028,23 +2047,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       ? Effect.succeed(null)
                       : Effect.fail(error),
                 }),
-                // A hung app-server never answers, and every thread on this shared
-                // session waits behind the permit. Failing the event stream retires
-                // the session, so the next turn spawns a fresh app-server.
-                Effect.timeoutOrElse({
-                  duration: CODEX_INITIALIZE_TIMEOUT,
-                  orElse: () => {
-                    const error = new ProviderAdapter.ProviderAdapterEventStreamError({
-                      driver: CODEX_PROVIDER,
-                      providerSessionId: input.providerSessionId,
-                      cause: `Codex app-server did not answer initialize within ${CODEX_INITIALIZE_TIMEOUT}.`,
-                    });
-                    return Ref.set(initializeTimeout, error).pipe(
-                      Effect.andThen(Queue.fail(events, error)),
-                      Effect.andThen(Effect.fail(error)),
-                    );
-                  },
-                }),
+                // Failing the event stream retires this shared process before the next attempt.
+                requestTimeout("initialize", CODEX_INITIALIZE_TIMEOUT),
               );
             const version = userAgent && /\/(\S+)/u.exec(userAgent)?.[1];
             const advisory =
@@ -7554,6 +7558,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 return Effect.fail(cause);
               },
             }),
+            requestTimeout("thread/resume"),
           );
         });
 
@@ -7937,18 +7942,20 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             ensureInitialized.pipe(
               Effect.andThen(mcpSessions.read(threadInput.threadId)),
               Effect.flatMap((mcpSession) =>
-                client.request("thread/start", {
-                  ...codexThreadRuntimeParams({
-                    threadId: threadInput.threadId,
-                    mcpSession,
-                    modelSelection: threadInput.modelSelection,
-                    runtimePolicy: threadInput.runtimePolicy,
-                  }),
-                  // Codex tags the child's MCP calls with thread_source "subagent".
-                  ...(IdAllocator.isDelegatedTaskThread(threadInput.threadId)
-                    ? { threadSource: "subagent" }
-                    : {}),
-                }),
+                client
+                  .request("thread/start", {
+                    ...codexThreadRuntimeParams({
+                      threadId: threadInput.threadId,
+                      mcpSession,
+                      modelSelection: threadInput.modelSelection,
+                      runtimePolicy: threadInput.runtimePolicy,
+                    }),
+                    // Codex tags the child's MCP calls with thread_source "subagent".
+                    ...(IdAllocator.isDelegatedTaskThread(threadInput.threadId)
+                      ? { threadSource: "subagent" }
+                      : {}),
+                  })
+                  .pipe(requestTimeout("thread/start")),
               ),
               Effect.map((response): OrchestrationV2ProviderThread =>
                 providerThreadFromCodexThread({

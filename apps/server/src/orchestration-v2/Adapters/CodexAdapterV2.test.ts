@@ -1107,6 +1107,7 @@ describe("CodexAdapterV2 session initialize", () => {
         beforeEmitInbound === undefined ? {} : { beforeEmitInbound },
       );
       let initializeRequests = 0;
+      let threadStartRequests = 0;
       const adapter = yield* CodexAdapterV2.makeCodexAdapterV2({
         instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
         settings: DEFAULT_CODEX_SETTINGS,
@@ -1125,6 +1126,7 @@ describe("CodexAdapterV2 session initialize", () => {
                     request: (method, params) =>
                       Effect.sync(() => {
                         if (method === "initialize") initializeRequests++;
+                        if (method === "thread/start") threadStartRequests++;
                       }).pipe(Effect.andThen(client.request(method, params))),
                   }) satisfies CodexClient.CodexAppServerClient["Service"],
               ),
@@ -1158,7 +1160,9 @@ describe("CodexAdapterV2 session initialize", () => {
             modelSelection: CODEX_TEST_MODEL_SELECTION,
             runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
           }),
+        runtime,
         initializeRequests: () => initializeRequests,
+        threadStartRequests: () => threadStartRequests,
         events: runtime.events,
       };
     });
@@ -1388,6 +1392,87 @@ describe("CodexAdapterV2 session initialize", () => {
         ),
       ),
     ),
+  );
+
+  it.effect.each(["thread/start", "thread/resume"] as const)(
+    "retires the shared session when %s never answers",
+    (method) =>
+      Effect.gen(function* () {
+        const awaitingResponse = yield* Deferred.make<void>();
+        const releaseResponse = yield* Deferred.make<void>();
+        const nativeThreadId = "thread-load-hung";
+        const session = yield* openReplaySession(
+          makeCodexReplayTranscript({
+            scenario: "thread-load-hung",
+            entries: [
+              ...replayPreamble(nativeThreadId).slice(0, 5),
+              ...(method === "thread/resume"
+                ? [
+                    {
+                      type: "expect_outbound" as const,
+                      label: method,
+                      frame: {
+                        id: 3,
+                        method,
+                        params: {
+                          threadId: nativeThreadId,
+                          excludeTurns: true,
+                          cwd: CODEX_TEST_RUNTIME_POLICY.cwd,
+                          model: CODEX_TEST_MODEL_SELECTION.model,
+                          config: CodexAdapterV2.CODEX_THREAD_CONFIG,
+                        },
+                      },
+                    },
+                    {
+                      type: "emit_inbound" as const,
+                      label: method,
+                      frame: { id: 3, result: {} },
+                    },
+                  ]
+                : []),
+            ],
+          }),
+          (entry) =>
+            entry.label === method
+              ? Deferred.succeed(awaitingResponse, undefined).pipe(
+                  Effect.andThen(Deferred.await(releaseResponse)),
+                )
+              : Effect.void,
+        );
+        const providerThread =
+          method === "thread/resume" ? yield* session.ensureThread(nativeThreadId) : undefined;
+        const load = yield* (
+          providerThread === undefined
+            ? session.ensureThread(nativeThreadId)
+            : session.runtime.resumeThread({
+                providerThread,
+                modelSelection: CODEX_TEST_MODEL_SELECTION,
+                runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+              })
+        ).pipe(Effect.exit, Effect.forkChild({ startImmediately: true }));
+        yield* Deferred.await(awaitingResponse);
+        yield* TestClock.adjust("60 seconds");
+
+        const loadExit = load.pollUnsafe();
+        yield* Deferred.succeed(releaseResponse, undefined);
+        assert.isDefined(loadExit, "thread load must stop waiting");
+        assert.isTrue(Exit.isFailure(yield* Fiber.join(load)));
+        assert.isTrue(Exit.isFailure(yield* Stream.runDrain(session.events).pipe(Effect.exit)));
+        const next = yield* session.ensureThread("thread-after-timeout").pipe(Effect.exit);
+        assert.isTrue(Exit.isFailure(next));
+        assert.equal(session.initializeRequests(), 1);
+        assert.equal(session.threadStartRequests(), 1);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
   );
 
   it.effect("completes the handshake after a caller is interrupted mid-initialize", () =>
