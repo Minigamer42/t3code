@@ -205,6 +205,7 @@ export function resolveSidebarThreadSection(input: {
 const SIDEBAR_MARKER_PREFIX = "sidebar-marker-";
 
 export type SidebarListMarker =
+  | `group:${string}`
   | "pinned-header"
   | "active-placeholder"
   | "settled-placeholder"

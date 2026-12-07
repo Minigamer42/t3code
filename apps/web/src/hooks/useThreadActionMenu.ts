@@ -1,3 +1,5 @@
+import { openThreadGroups, saveThreadGroups } from "../components/sidebar/threadGroupsState";
+import { assignThreadGroup } from "../components/sidebar/threadGroups";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
@@ -97,6 +99,7 @@ export function useThreadActionMenu(input: {
   const handleNewThread = useNewThreadHandler();
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
+  const threadGroups = useClientSettings((s) => s.sidebarThreadGroups);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: (error) => failureToast("Failed to copy path", error),
@@ -131,6 +134,8 @@ export function useThreadActionMenu(input: {
       const isRegeneratingTitle = thread.titleRegeneration != null;
       const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId);
       const items = buildThreadActionMenuItems({
+        threadGroups,
+        threadKey: `${threadRef.environmentId}:${threadRef.threadId}`,
         canOrganize: appAtomRegistry.get(
           threadEnvironment.canOrganizeAtom(threadRef.environmentId),
         ),
@@ -165,6 +170,22 @@ export function useThreadActionMenu(input: {
           "Thread action unavailable",
           new Error("This connection cannot change threads."),
         );
+        return;
+      }
+      if (action.startsWith("thread-group:")) {
+        const id = action.slice("thread-group:".length);
+        if (id === "new" || id === "manage")
+          openThreadGroups(
+            id === "new" ? [`${threadRef.environmentId}:${threadRef.threadId}`] : [],
+          );
+        else
+          await saveThreadGroups(
+            assignThreadGroup(
+              threadGroups,
+              [`${threadRef.environmentId}:${threadRef.threadId}`],
+              id === "active" ? null : id,
+            ),
+          );
         return;
       }
       if (action.startsWith("snooze:")) {

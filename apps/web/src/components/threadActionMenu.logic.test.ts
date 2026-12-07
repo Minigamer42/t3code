@@ -36,10 +36,23 @@ describe("buildThreadActionMenuItems", () => {
       ...baseState,
       canOperate: false,
       canOrganize,
+      threadKey: "local:1",
+      threadGroups: [{ id: "later", name: "Later", aboveActive: false, threadKeys: [] }],
       isPinned: reversed,
       isSettled: reversed,
       isSnoozed: reversed,
     });
+    const groupMenu = items.find((item) => item.id === "thread-group");
+    if (reversed) expect(groupMenu).toBeUndefined();
+    else {
+      expect(groupMenu?.disabled).toBeFalsy();
+      expect(groupMenu?.children?.map((item) => item.id)).toEqual([
+        "thread-group:active",
+        "thread-group:later",
+        "thread-group:new",
+        "thread-group:manage",
+      ]);
+    }
     const expected = reversed
       ? [
           "unpin",

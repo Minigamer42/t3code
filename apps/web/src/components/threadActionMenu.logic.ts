@@ -1,7 +1,10 @@
+import type { ThreadGroups } from "./sidebar/threadGroups";
 import type { ContextMenuItem } from "@t3tools/contracts";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 
 export type ThreadActionMenuId =
+  | "thread-group"
+  | `thread-group:${string}`
   | "find"
   | "new-thread-on-branch"
   | "filter-by-project"
@@ -68,6 +71,8 @@ export function buildDraftActionMenuItems(options: {
 }
 
 export interface ThreadActionMenuState {
+  readonly threadGroups?: ThreadGroups;
+  readonly threadKey?: string;
   readonly canOperate: boolean;
   readonly canOrganize?: boolean;
   readonly canFind?: boolean;
@@ -107,6 +112,7 @@ export function isThreadOrganizationAction(action: string): boolean {
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
+  if (action.startsWith("thread-group")) return false;
   return ![
     "find",
     "new-thread-on-branch",
@@ -134,6 +140,31 @@ export function buildThreadActionMenuItems(
             id: "new-thread-on-branch" as const,
             label: `New thread on ${state.branch}`,
             icon: "message-square-plus",
+          },
+        ]
+      : []),
+    ...(!state.isPinned && state.threadGroups
+      ? [
+          {
+            id: "thread-group" as const,
+            label: "Move to group",
+            icon: "folder",
+            children: [
+              {
+                id: "thread-group:active" as const,
+                label: "Active",
+                checked: !state.threadGroups.some((g) =>
+                  g.threadKeys.includes(state.threadKey ?? ""),
+                ),
+              },
+              ...state.threadGroups.map((g) => ({
+                id: `thread-group:${g.id}` as const,
+                label: g.name,
+                checked: g.threadKeys.includes(state.threadKey ?? ""),
+              })),
+              { id: "thread-group:new" as const, label: "New group…", separatorBefore: true },
+              { id: "thread-group:manage" as const, label: "Manage groups…" },
+            ],
           },
         ]
       : []),
