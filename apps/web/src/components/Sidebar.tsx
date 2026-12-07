@@ -1,6 +1,10 @@
 import { SidebarThreadGroupHeader } from "./sidebar/SidebarThreadGroupHeader";
 import { openThreadGroups, saveThreadGroups } from "./sidebar/threadGroupsState";
-import { assignThreadGroup, resolveThreadGroupDrop } from "./sidebar/threadGroups";
+import {
+  assignThreadGroup,
+  resolveThreadGroupDrop,
+  threadGroupDropId,
+} from "./sidebar/threadGroups";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
@@ -1794,7 +1798,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     restrictBelowSidebarLabel(args, dragLabelOffsetRef.current);
   const dndModifiers = [
     restrictToVerticalAxis,
-    restrictBelowPins,
+    ...(threadGroups.length === 0 ? [restrictBelowPins] : []),
     restrictToFirstScrollableAncestor,
   ];
   const attachListMotionRef = (node: HTMLUListElement) => {
@@ -2164,7 +2168,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : { ...current, targetSection: target?.section ?? null },
     );
   };
-  const sortableIds = sidebarListItems.map(sidebarListItemId);
+  // dnd-kit stops translating the source when the hovered target has no sortable index.
+  const sortableIds = sidebarListItems.flatMap((item) => {
+    if (item.kind === "marker" && item.marker.startsWith("group:"))
+      return [threadGroupDropId(item.marker.slice("group:".length))];
+    const id = sidebarListItemId(item);
+    return item.kind === "marker" && item.marker === "active-placeholder" && threadGroups.length > 0
+      ? [id, threadGroupDropId(null)]
+      : [id];
+  });
   // Keep non-drag orders constant to preserve sorting strategy and row identity during streaming.
   const { settledOrder: draggedSettledOrder, activeOrder: draggedActiveOrder } =
     dragState === null
@@ -2178,7 +2190,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         });
   const sidebarSortingStrategy = createSidebarSortingStrategy({
     items: sidebarListItems,
-    enabled: !isContextDrag && customGroups.every((group) => group.threads.length === 0),
+    enabled: !isContextDrag && threadGroups.length === 0,
     boundaryLabelHeight: SIDEBAR_DRAG_LABEL_HEIGHT,
     settledOrder: draggedSettledOrder,
     ...(draggedActiveOrder === undefined ? {} : { activeOrder: draggedActiveOrder }),
