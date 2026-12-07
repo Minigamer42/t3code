@@ -555,11 +555,9 @@ function useSidebarThreads(input: {
   const visibleWorkingThreads = workingShelfExpanded
     ? workingThreads
     : routeThreadOnly(workingThreads, routeRowThreadKey);
-<<<<<<< HEAD
   const visibleWatchingThreads = watchingShelfExpanded
     ? watchingThreads
     : routeThreadOnly(watchingThreads, routeRowThreadKey);
-=======
   const threadGroups = useClientSettings((s) => s.sidebarThreadGroups);
   const [collapsedGroups, setCollapsedGroups] = useLocalStorage(
     "sidebar-collapsed-thread-groups",
@@ -585,7 +583,6 @@ function useSidebarThreads(input: {
   const ungroupedActiveThreads = activeThreads.filter(
     (thread) => !customGroupByKey.has(threadShellKey(thread)),
   );
->>>>>>> 3deb1a1478 (Implement custom thread group management and assignment)
   const projectFolders =
     folderGroups === null
       ? null
@@ -668,9 +665,7 @@ function useSidebarThreads(input: {
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
-<<<<<<< HEAD
     visibleWatchingThreads,
-=======
     customGroups,
     collapsedGroups,
     toggleCustomGroup: (id: string) =>
@@ -678,7 +673,6 @@ function useSidebarThreads(input: {
         ids.includes(id) ? ids.filter((key) => key !== id) : [...ids, id],
       ),
     ungroupedActiveThreads,
->>>>>>> 3deb1a1478 (Implement custom thread group management and assignment)
     orderedThreadKeys: orderedThreads.map(threadShellKey),
     threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
@@ -1420,14 +1414,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
-<<<<<<< HEAD
     visibleWatchingThreads,
-=======
     customGroups,
     collapsedGroups,
     toggleCustomGroup,
     ungroupedActiveThreads,
->>>>>>> 3deb1a1478 (Implement custom thread group management and assignment)
     orderedThreadKeys,
     threadByKey,
     settledThreadKeys,
@@ -1832,10 +1823,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   // Project folders own row order; custom group drops only change membership.
   const isContextDrag =
-    projectFolders !== null ||
     dragState?.contextDrag === true ||
-    dragState?.activeSection === "working" ||
-    dragState?.activeSection === "watching";
+    (threadGroups.length === 0 &&
+      (projectFolders !== null ||
+        dragState?.activeSection === "working" ||
+        dragState?.activeSection === "watching"));
   const dragTargetSection = isContextDrag ? null : (dragState?.targetSection ?? null);
   const finishThreadDrag = (started: boolean) => {
     dragSensorRef.current = null;

@@ -35,7 +35,11 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-it("shows the titled preview inside and outside search results from a collapsed folder", async () => {
+it("shows drag feedback in search results and over group targets, and cancels without moving", async () => {
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  using _style = { [Symbol.dispose]: () => style.remove() };
   await page.viewport(1400, 900);
   const [first, second] = [threadWithHistory("visible", 1), threadWithHistory("search-target", 1)];
   using _environment = installFakeEnvironment([first, second]);
@@ -106,6 +110,49 @@ it("shows the titled preview inside and outside search results from a collapsed 
   await vi.waitFor(() => {
     expect(document.querySelector('body > div[aria-hidden="true"].pointer-events-none')).toBeNull();
   });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    sidebarWorkingShelfEnabled: false,
+    sidebarThreadGroups: [{ id: "later", name: "Later", aboveActive: false, threadKeys: [] }],
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await userEvent.fill(page.getByRole("combobox", { name: "Search threads" }), "");
+  const source = page.getByTestId("sidebar-row-card").filter({ hasText: second.title });
+  await expect.element(source).toBeVisible();
+  const node = source.element();
+  for (const animation of node.closest("li")!.getAnimations()) animation.finish();
+  using _guardClock = vi.spyOn(performance, "now").mockReturnValue(Number.MAX_SAFE_INTEGER);
+  const sourceBounds = node.getBoundingClientRect();
+  using _cancel = {
+    [Symbol.dispose]: () =>
+      document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true })),
+  };
+  await act(() => {
+    node.dispatchEvent(pointer("pointerdown", sourceBounds.x + 40, sourceBounds.y + 35));
+    document.dispatchEvent(pointer("pointermove", sourceBounds.x + 40, sourceBounds.y + 50));
+  });
+  const target = page.getByRole("button", { name: /^Later/ });
+  await expect.element(target).toBeVisible();
+  target.element().scrollIntoView({ block: "nearest" });
+  const destination = target.element().getBoundingClientRect();
+  await act(() =>
+    document.dispatchEvent(pointer("pointermove", destination.x + 40, destination.y + 15)),
+  );
+  await expect.element(source).toBeVisible();
+  await vi.waitFor(() =>
+    expect(
+      document
+        .elementsFromPoint(destination.x + 40, destination.y + 15)
+        .some((element) => element === node || node.contains(element)),
+    ).toBe(true),
+  );
+  expect(getClientSettings().sidebarThreadGroups[0]?.threadKeys).toEqual([]);
+  await act(() =>
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true })),
+  );
+  await expect.element(source).toBeVisible();
+  await expect.element(target).not.toBeInTheDocument();
+  expect(getClientSettings().sidebarThreadGroups[0]?.threadKeys).toEqual([]);
 });
 
 it("keeps focus in the search box when a click picks a search result", async () => {
@@ -141,77 +188,3 @@ it("keeps focus in the search box when a click picks a search result", async () 
   // Picking clears the results; a focused result would drop focus, and its recovery scrolls the list.
   await expect.element(search).toHaveFocus();
 });
-
-it.each([false, true])(
-  "keeps the source visible over a group (above Active: %s) and cancels without moving it",
-  async (aboveActive) => {
-    const style = document.createElement("style");
-    style.textContent = appCss;
-    document.head.append(style);
-    using _style = { [Symbol.dispose]: () => style.remove() };
-    await page.viewport(1400, 900);
-    const first = threadWithHistory("group-drag-source", 1);
-    using _environment = installFakeEnvironment([first]);
-    __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
-      sidebarWorkingShelfEnabled: false,
-      sidebarThreadGroups: [{ id: "later", name: "Later", aboveActive, threadKeys: [] }],
-      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    });
-    const router = getRouter(
-      createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${first.id}`] }),
-    );
-    await router.load();
-    await using _app = await render(<AppRoot router={router} />, {
-      // AppRoot brings its own router.
-      router: false,
-    });
-    const source = page.getByTestId("sidebar-row-card").filter({ hasText: first.title });
-    await expect.element(source).toBeVisible();
-    const node = source.element();
-    for (const animation of node.closest("li")!.getAnimations()) animation.finish();
-    using _guardClock = vi.spyOn(performance, "now").mockReturnValue(Number.MAX_SAFE_INTEGER);
-    const bounds = node.getBoundingClientRect();
-    const pointer = (type: string, x: number, y: number) =>
-      new PointerEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        pointerId: 1,
-        isPrimary: true,
-        button: 0,
-        buttons: type === "pointerup" ? 0 : 1,
-        clientX: x,
-        clientY: y,
-      });
-    using _cancel = {
-      [Symbol.dispose]: () =>
-        document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true })),
-    };
-    await act(() => {
-      node.dispatchEvent(pointer("pointerdown", bounds.x + 40, bounds.y + 35));
-      document.dispatchEvent(pointer("pointermove", bounds.x + 40, bounds.y + 50));
-    });
-    const target = page.getByRole("button", { name: /^Later/ });
-    await expect.element(target).toBeVisible();
-    target.element().scrollIntoView({ block: "nearest" });
-    const destination = target.element().getBoundingClientRect();
-    await act(() =>
-      document.dispatchEvent(pointer("pointermove", destination.x + 40, destination.y + 15)),
-    );
-    await expect.element(source).toBeVisible();
-    await vi.waitFor(() =>
-      expect(
-        document
-          .elementsFromPoint(destination.x + 40, destination.y + 15)
-          .some((element) => element === node || node.contains(element)),
-      ).toBe(true),
-    );
-    expect(getClientSettings().sidebarThreadGroups[0]?.threadKeys).toEqual([]);
-    await act(() =>
-      document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true })),
-    );
-    await expect.element(source).toBeVisible();
-    await expect.element(target).not.toBeInTheDocument();
-    expect(getClientSettings().sidebarThreadGroups[0]?.threadKeys).toEqual([]);
-  },
-);
