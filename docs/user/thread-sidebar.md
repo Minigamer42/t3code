@@ -70,6 +70,20 @@ in a new thread's model picker to add or remove them. A regular click returns to
 single model. Choose a base branch and send. Each selection starts a separate thread
 and worktree while you stay in the new thread composer. This requires a Git project.
 
+## Custom thread groups
+
+On web and desktop, open **Manage thread groups** beside thread search to create,
+rename, delete, or reorder groups above or below Active. Use a thread's **Move to
+group** menu to assign it to a group or return it to Active. You can also move a
+selection of unpinned threads together. You can also drag an unpinned thread onto a
+group heading or one of its threads, or onto Active to remove its group assignment.
+Empty groups appear as drop targets while you drag.
+
+Empty groups stay in the move menu but disappear from the sidebar. Working,
+Snoozed, and Settled take precedence; a thread keeps its group assignment for when
+it returns to Active. Pinned threads stay separate. Groups are saved on this
+client and do not sync across devices.
+
 ## Pin and reorder threads
 
 Pin a thread from its menu to keep it above your active work.
