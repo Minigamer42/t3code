@@ -1079,10 +1079,7 @@ export default function GitActionsControl({
   const isGitActionRunning = vcsActionState.isRunning || workflow?.state === "running";
   const isRegeneratingDescription =
     vcsActionState.isRunning && vcsActionState.operation === "regenerate_change_request";
-  const availableRegenerateCandidates = resolveRegeneratePullRequestCandidates(
-    gitStatusForActions,
-    activeServerThread,
-  );
+  const availableRegenerateCandidates = resolveRegeneratePullRequestCandidates(activeServerThread);
   const runRegenerateDescriptions = async (
     candidates: ReadonlyArray<RegeneratePullRequestCandidate>,
     instructions?: string,
