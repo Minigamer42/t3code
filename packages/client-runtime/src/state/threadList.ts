@@ -6,6 +6,7 @@ import {
   scoreThreadSearch,
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
+import { isThreadWatching } from "./threadInbox.ts";
 
 import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
 import { threadKey as threadEntityKey } from "./entities.ts";
@@ -36,7 +37,7 @@ import {
 export const THREAD_LIST_SETTLED_INITIAL_COUNT = 10;
 export const THREAD_LIST_SETTLED_PAGE_COUNT = 25;
 
-export type ThreadListSection = "pinned" | "active" | "working" | "snoozed" | "settled";
+export type ThreadListSection = "pinned" | "active" | "working" | "watching" | "snoozed" | "settled";
 
 export type VisibleThreadListThread = Pick<
   EnvironmentThreadShell,
@@ -209,6 +210,7 @@ export type PartitionableThread = Pick<
   | "activeOrderKey"
 > & {
   readonly source?: Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest">;
+  readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"];
 };
 
 export interface PartitionThreadListInput<T extends PartitionableThread> {
@@ -219,6 +221,7 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
   readonly delegatedUnderParent?: ReadonlySet<string> | undefined;
   /** Settled threads with queued offline outbox messages stay out of Settled. */
   readonly queuedThreadKeys?: ReadonlySet<string> | undefined;
+  readonly watchingShelfEnabled?: boolean;
   readonly workingShelfEnabled?: boolean | undefined;
   /** Boring mode: sort active threads by user's latest message instead of order key. */
   readonly sortActiveBySend?: boolean | undefined;
@@ -244,6 +247,7 @@ export interface ThreadListPartition<T> {
   readonly pinnedThreads: readonly T[];
   readonly activeThreads: readonly T[];
   readonly workingThreads: readonly T[];
+  readonly watchingThreads: readonly T[];
   readonly snoozedThreads: readonly T[];
   readonly settledThreads: readonly T[];
   readonly searchableThreads: readonly T[];
@@ -264,6 +268,7 @@ export function partitionThreadList<T extends PartitionableThread>(
   const pinned: T[] = [];
   const active: T[] = [];
   const working: T[] = [];
+  const watching: T[] = [];
   const snoozed: T[] = [];
   const settled: T[] = [];
 
@@ -280,6 +285,7 @@ export function partitionThreadList<T extends PartitionableThread>(
         working,
         snoozed,
         settled,
+        watching,
       );
       continue;
     }
@@ -299,7 +305,8 @@ export function partitionThreadList<T extends PartitionableThread>(
         !thread.group &&
         checkWorking(thread),
     });
-    pushToSection(ownSection, thread, pinned, active, working, snoozed, settled);
+    const watchingThread = input.watchingShelfEnabled && ownSection !== "pinned" && ownSection !== "snoozed" && ownSection !== "settled" && thread.pendingBackgroundTasks !== undefined && isThreadWatching({ ...thread, pendingBackgroundTasks: thread.pendingBackgroundTasks });
+    pushToSection(watchingThread ? "watching" : ownSection, thread, pinned, active, working, snoozed, settled, watching);
   }
 
   placePinnedGroups(pinned, active);
@@ -316,6 +323,7 @@ export function partitionThreadList<T extends PartitionableThread>(
               sortActiveThreadsByOrderKey(active, undefined, visibleThreads)),
         true,
       );
+  const watchingThreads = adjacentGroupMembers(sortWorkingThreadsBySend(watching), true);
   const workingThreads = adjacentGroupMembers(sortWorkingThreadsBySend(working), true);
   const snoozedByWake = sortSnoozedThreads(snoozed);
   const snoozedThreads = adjacentGroupMembers(snoozedByWake, true);
@@ -330,12 +338,14 @@ export function partitionThreadList<T extends PartitionableThread>(
     pinnedThreads,
     activeThreads,
     workingThreads,
+    watchingThreads,
     snoozedThreads,
     settledThreads,
     searchableThreads: [
       ...pinnedThreads,
       ...activeThreads,
       ...workingThreads,
+      ...watchingThreads,
       ...snoozedThreads,
       ...settledThreads,
     ],
@@ -351,6 +361,7 @@ function pushToSection<T>(
   working: T[],
   snoozed: T[],
   settled: T[],
+  watching: T[],
 ): void {
   switch (section) {
     case "pinned":
@@ -358,6 +369,9 @@ function pushToSection<T>(
       break;
     case "active":
       active.push(thread);
+      break;
+    case "watching":
+      watching.push(thread);
       break;
     case "working":
       working.push(thread);
