@@ -2170,47 +2170,54 @@ it.effect.each(["session metadata", "session status changes", "provider work"] a
     }),
 );
 
-it.effect("ProviderSessionManagerV2 interrupts event subscriptions on server shutdown", () =>
-  Effect.gen(function* () {
-    const state = yield* Ref.make(emptyState);
-    const effect = Effect.gen(function* () {
-      const eventSink = yield* EventSink.EventSinkV2;
-      const idAllocator = yield* IdAllocator.IdAllocatorV2;
-      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-      const now = yield* DateTime.now;
-      const threadId = ThreadId.make("thread-provider-session-manager-shutdown-subscription");
-      const providerSessionId = yield* idAllocator.allocate.providerSession({
-        providerInstanceId: modelSelection.instanceId,
-        threadId,
-      });
-      yield* eventSink.write({
-        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-      });
-      const runtime = yield* manager.open({
-        threadId,
-        providerSessionId,
-        modelSelection,
-        runtimePolicy,
-      });
-      const bufferedSubscription = yield* runtime.subscribeEvents!;
-      const activeSubscription = yield* runtime.subscribeEvents!;
-      const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
-      assert.isDefined(adapterQueue);
-      yield* Queue.offer(adapterQueue!, {
-        type: "provider_session.updated",
-        driver: CODEX_DRIVER,
-        providerSession: runtime.providerSession,
-      });
-      assert.isTrue(Option.isSome(yield* activeSubscription.events.pipe(Stream.runHead)));
+it.effect.each(["server", "provider"] as const)(
+  "ProviderSessionManagerV2 interrupts event subscriptions on %s restart",
+  (target) =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const effect = Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const threadId = ThreadId.make("thread-provider-session-manager-shutdown-subscription");
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        yield* eventSink.write({
+          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+        });
+        const runtime = yield* manager.open({
+          threadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy,
+        });
+        const bufferedSubscription = yield* runtime.subscribeEvents!;
+        const activeSubscription = yield* runtime.subscribeEvents!;
+        const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
+        assert.isDefined(adapterQueue);
+        yield* Queue.offer(adapterQueue!, {
+          type: "provider_session.updated",
+          driver: CODEX_DRIVER,
+          providerSession: runtime.providerSession,
+        });
+        assert.isTrue(Option.isSome(yield* activeSubscription.events.pipe(Stream.runHead)));
 
-      yield* manager.shutdown;
+        yield* target === "server"
+          ? manager.shutdown
+          : manager.withInstanceQuiesced(
+              modelSelection.instanceId,
+              manager.closeInstance(modelSelection.instanceId, "server_shutdown"),
+            );
 
-      const exit = yield* bufferedSubscription.events.pipe(Stream.runCollect, Effect.exit);
-      assert.isTrue(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
-    });
+        const exit = yield* bufferedSubscription.events.pipe(Stream.runCollect, Effect.exit);
+        assert.isTrue(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
+      });
 
-    yield* effect.pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60_000 })));
-  }),
+      yield* effect.pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60_000 })));
+    }),
 );
 
 it.effect("ProviderSessionManagerV2 drains subscribers when the provider stops", () =>

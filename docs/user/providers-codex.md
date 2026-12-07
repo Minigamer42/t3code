@@ -33,6 +33,13 @@ Running `codex login` does not change a managed ChatGPT connection. In
 and complete the wizard. Then select that instance from the thread's model
 picker. See [Use multiple accounts](#use-multiple-accounts).
 
+## Reload MCP tools
+
+After changing MCP servers or their tools, use **Restart provider backend** in
+**Settings → Providers** or the command palette. Chats using that provider account
+on the selected environment pause and resume automatically. Saved history stays
+available; other provider accounts keep running.
+
 ## Allow more time for provider checks
 
 If an authenticated Codex installation reports “Timed out while checking Codex

@@ -101,6 +101,30 @@ describe("command permissions", () => {
     ),
   );
 
+  it.effect("requires provider management on the destination to restart a backend", () =>
+    Effect.gen(function* () {
+      const registry = yield* setup;
+      const restart = createCommandPermissions(runtime, WS_METHODS.providerRestart);
+      registry.set(sessions(env), AsyncResult.success(grant(true)));
+      expect(registry.get(restart.permissionAtom(env))).toBe(false);
+      expect((yield* restart.authorize(registry, env).pipe(Effect.flip))._tag).toBe(
+        "EnvironmentAuthorizationError",
+      );
+      registry.set(
+        sessions(env),
+        AsyncResult.success({
+          ...grant(true),
+          permissions: [AuthProvidersManageScope],
+          scopes: [AuthProvidersManageScope],
+        }),
+      );
+      expect(registry.get(restart.permissionAtom(env))).toBe(true);
+      yield* restart.authorize(registry, env);
+      registry.set(sessions(other), AsyncResult.success(grant(true)));
+      expect(registry.get(restart.permissionAtom(other))).toBe(false);
+    }),
+  );
+
   it.effect("requires the destination read grant to refresh providers", () =>
     Effect.gen(function* () {
       const registry = yield* setup;

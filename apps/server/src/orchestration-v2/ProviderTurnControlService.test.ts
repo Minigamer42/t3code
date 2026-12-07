@@ -291,6 +291,7 @@ it.effect(
         ProviderSessionManager.ProviderSessionManagerV2,
         ProviderSessionManager.ProviderSessionManagerV2.of({
           shutdown: Effect.void,
+          withInstanceQuiesced: (_instanceId, effect) => effect,
           open: () => Effect.die("unused open"),
           get: (providerSessionId) =>
             Effect.succeed(

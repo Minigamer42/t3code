@@ -1,3 +1,4 @@
+import * as ProviderRuntimeRecovery from "./orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -2636,6 +2637,20 @@ export const layerWsRpc = (
             );
             return { outcome };
           }),
+        [WS_METHODS.providerRestart]: (input) =>
+          ProviderRuntimeRecovery.ProviderRuntimeRecoveryService.use((recovery) =>
+            recovery.restartInstance(input.instanceId),
+          ).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProviderSetupError({
+                  instanceId: input.instanceId,
+                  operation: "restart",
+                  detail: "Could not restart the provider backend.",
+                  cause,
+                }),
+            ),
+          ),
         [WS_METHODS.providerAuthStart]: (input) => providerAuth.start(input, currentSessionId),
         [WS_METHODS.providerAuthRespond]: (input) =>
           Effect.annotateCurrentSpan({ instanceId: input.instanceId }).pipe(

@@ -25,6 +25,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { restartContinuationRun, continueRestartedRun } from "./RestartContinuation.ts";
 import { continuationStartRetryDelayMs } from "./RestartBackgroundNote.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
+import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderRuntimeRecovery from "./ProviderRuntimeRecoveryService.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as EventSink from "./EventSink.ts";
@@ -532,6 +533,15 @@ it.effect("does not duplicate delivery and yields to newer user work or opt-out"
       ),
     );
     assert.lengthOf(commands, 1);
+    yield* continueRestartedRun({ threadId, sourceRunId: runId, providerRestart: true }).pipe(
+      Effect.provide(
+        Layer.merge(
+          layerThreads,
+          ServerSettings.layerTest({ continueThreadsAfterServerUpdate: false }),
+        ),
+      ),
+    );
+    assert.lengthOf(commands, 2);
   }),
 );
 
@@ -1477,5 +1487,76 @@ it.effect("skips restart discovery when no project enables continuation", () =>
     );
     yield* recovery.prepareForShutdown;
     yield* recovery.prepareForShutdown;
+  }),
+);
+
+it.effect("restarts one provider account with durable continuations and no error items", () =>
+  Effect.gen(function* () {
+    const projection = makeProjection();
+    const otherThreadId = ThreadId.make("thread:other-provider");
+    const otherInstanceId = ProviderInstanceId.make("other");
+    const other = {
+      ...projection,
+      thread: { ...projection.thread, id: otherThreadId, providerInstanceId: otherInstanceId },
+      providerSessions: [],
+      runs: [],
+    };
+    const commits: Parameters<EventSink.EventSinkV2["Service"]["commitCommand"]>[0][] = [];
+    let stopped = false;
+    const recovery = yield* ProviderRuntimeRecovery.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          ServerSettings.layerTest({ continueThreadsAfterServerUpdate: false }),
+          IdAllocator.layer,
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({
+            getRecoveryThreadIds: () => Effect.succeed([threadId, otherThreadId]),
+            getRuntimeRecoveryProjection: (id) =>
+              Effect.succeed(id === threadId ? projection : other),
+            getThreadRecords: () => Effect.succeed(projection),
+          }),
+          Layer.mock(EventSink.EventSinkV2)({
+            commitCommand: (input) =>
+              Effect.sync(() => {
+                commits.push(input);
+                return { committed: true, cancelledEffectCount: 0 } as never;
+              }),
+          }),
+          Layer.mock(EffectOutbox.EffectOutboxV2)({}),
+        ),
+      ),
+    );
+    yield* recovery.restartInstance(instanceId).pipe(
+      Effect.provide(
+        Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
+          withInstanceQuiesced: (_id, effect) => effect,
+          closeInstance: (id, reason) =>
+            Effect.sync(() => {
+              assert.equal(id, instanceId);
+              assert.equal(reason, "server_shutdown");
+              assert.lengthOf(commits, 1);
+              stopped = true;
+            }),
+        }),
+      ),
+    );
+    assert.isTrue(stopped);
+    assert.lengthOf(commits, 1);
+    assert.equal(commits[0]!.threadId, threadId);
+    assert.deepEqual(
+      commits[0]!.effects.map((effect) => effect.request),
+      [
+        {
+          type: "provider-runtime.continue",
+          sourceRunId: runId,
+          processLossCount: 0,
+          providerRestart: true,
+        },
+      ],
+    );
+    assert.isFalse(
+      commits[0]!.events.some(
+        (event) => event.type === "turn-item.updated" && event.payload.type === "error",
+      ),
+    );
   }),
 );
