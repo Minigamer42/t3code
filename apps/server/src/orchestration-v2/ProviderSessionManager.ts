@@ -48,6 +48,7 @@ import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
+import * as TxReentrantLock from "effect/TxReentrantLock";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -296,6 +297,10 @@ export type ProviderSessionManagerV2Error = typeof ProviderSessionManagerV2Error
 
 export interface ProviderSessionManagerV2Shape {
   readonly shutdown: Effect.Effect<void>;
+  readonly withInstanceQuiesced: <A, E, R>(
+    instanceId: ProviderInstanceId,
+    effect: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E, R>;
   readonly open: (input: {
     readonly threadId: ThreadId;
     readonly providerSessionId: ProviderSessionId;
@@ -332,6 +337,7 @@ export interface ProviderSessionManagerV2Shape {
   ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
   readonly closeInstance: (
     instanceId: ProviderInstanceId,
+    reason?: "manual_shutdown" | "server_shutdown",
   ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
   readonly release: (input: {
     readonly providerSessionId: ProviderSessionId;
@@ -798,6 +804,20 @@ export const layerWithOptions = (
       const openGenerations = yield* Ref.make(0);
       /** Kept until the latest open records its release, so an older release still sees it was replaced. */
       const latestOpenGeneration = new Map<string, number>();
+      const instanceLocks = new Map<ProviderInstanceId, TxReentrantLock.TxReentrantLock>();
+      const instanceLock = Effect.fn("ProviderSessionManager.instanceLock")(function* (
+        instanceId: ProviderInstanceId,
+      ) {
+        const existing = instanceLocks.get(instanceId);
+        if (existing) return existing;
+        const candidate = yield* TxReentrantLock.make();
+        return yield* Effect.sync(() => {
+          const lock = instanceLocks.get(instanceId) ?? candidate;
+          instanceLocks.set(instanceId, lock);
+          return lock;
+        });
+      });
+      const quiescedInstances = new Set<ProviderInstanceId>();
       const threadAttachment = yield* KeyedLock.make<string>();
       const threadAttachmentKey = (input: {
         readonly providerSessionId: ProviderSessionId;
@@ -3867,7 +3887,8 @@ export const layerWithOptions = (
           // Several adapters never end their event stream, and a parked pump retains the whole session.
           Stream.interruptWhen(Deferred.await(sessionClosed)),
           Stream.runForEach((nativeEvent) => {
-            if (shutdownSignal.received) return Effect.void;
+            if (shutdownSignal.received || quiescedInstances.has(entry.runtime.instanceId))
+              return Effect.void;
             // Live output bypasses persistence and subscribers so floods cannot delay domain events.
             if (nativeEvent.type === "command_output.delta") {
               return refreshPinnedIdle(entry).pipe(
@@ -4029,7 +4050,8 @@ export const layerWithOptions = (
           Effect.exit,
           Effect.flatMap((exit) =>
             Effect.gen(function* () {
-              if (shutdownSignal.received) return;
+              if (shutdownSignal.received || quiescedInstances.has(entry.runtime.instanceId))
+                return;
               const current = (yield* Ref.get(sessions)).get(
                 sessionKey(entry.runtime.providerSessionId),
               );
@@ -4167,6 +4189,20 @@ export const layerWithOptions = (
           const live = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
           yield* checkDriver(input, live?.runtime.driver ?? (yield* lookupAdapter(input)).driver);
         }),
+        withInstanceQuiesced: (instanceId, effect) =>
+          Effect.flatMap(instanceLock(instanceId), (lock) =>
+            TxReentrantLock.withWriteLock(
+              lock,
+              Effect.acquireUseRelease(
+                Effect.sync(() => quiescedInstances.add(instanceId)),
+                () => effect,
+                () =>
+                  Effect.sync(() => {
+                    quiescedInstances.delete(instanceId);
+                  }),
+              ),
+            ),
+          ),
         open: (input) =>
           sessionOpen.withLock(
             input.providerSessionId,
@@ -4493,6 +4529,10 @@ export const layerWithOptions = (
               yield* holdOpen(entry);
               return exposedRuntime;
             }),
+          ).pipe((effect) =>
+            Effect.flatMap(instanceLock(input.modelSelection.instanceId), (lock) =>
+              TxReentrantLock.withReadLock(lock, effect),
+            ),
           ),
         isLive: (providerSessionId) =>
           Ref.get(sessions).pipe(
@@ -4529,7 +4569,7 @@ export const layerWithOptions = (
             ),
           ),
         closeInstance: Effect.fn("ProviderSessionManager.closeInstance")(
-          function* (instanceId) {
+          function* (instanceId, reason = "manual_shutdown") {
             const active = [...(yield* Ref.get(sessions)).values()].filter(
               (entry) => entry.runtime.instanceId === instanceId,
             );
@@ -4538,8 +4578,11 @@ export const layerWithOptions = (
               (entry) =>
                 releaseEntry({
                   providerSessionId: entry.runtime.providerSessionId,
-                  reason: "manual_shutdown",
-                  detail: `Provider instance ${instanceId} logged out.`,
+                  reason,
+                  detail:
+                    reason === "server_shutdown"
+                      ? "Provider backend restarted."
+                      : `Provider instance ${instanceId} logged out.`,
                 }).pipe(Effect.exit),
               { concurrency: "unbounded" },
             );

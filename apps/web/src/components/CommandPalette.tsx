@@ -3,6 +3,8 @@ import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
 import { promptLinkRepositoryOf } from "@t3tools/client-runtime/prompt-links";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
+import { useRestartProviderBackend } from "../hooks/useRestartProviderBackend";
+import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
@@ -542,6 +544,7 @@ function OpenCommandPaletteDialog(props: {
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
+  const restartProviderBackend = useRestartProviderBackend(activeThread?.environmentId ?? null);
   const paletteRouteTarget = useThreadRouteTarget();
   const projects = useProjects();
   const issuesPanelEnvironmentId =
@@ -1866,6 +1869,18 @@ function OpenCommandPaletteDialog(props: {
 
   if (activeThread !== null) {
     const thread = activeThread;
+    actionItems.push({
+      kind: "action",
+      value: "action:restart-provider-backend",
+      searchTerms: ["restart", "provider", "backend", "codex", "mcp", "tools", "cache"],
+      title: "Restart provider backend",
+      disabled: !restartProviderBackend.allowed,
+      icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
+      run: () =>
+        restartProviderBackend.run(
+          thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId,
+        ),
+    });
     actionItems.push({
       kind: "action",
       value: "action:restart-agent-session",

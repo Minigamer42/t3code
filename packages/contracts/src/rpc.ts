@@ -604,6 +604,7 @@ export const WS_METHODS = {
   mcpGatewaySignInComplete: "mcpGateway.signIn.complete",
   mcpGatewaySignOut: "mcpGateway.signOut",
   providerMcpSignInComplete: "provider.mcpSignIn.complete",
+  providerRestart: "provider.restart",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
   providerAuthComplete: "provider.auth.complete",
@@ -950,6 +951,12 @@ const WsProviderConsumeResetCreditRpc = Rpc.make(WS_METHODS.providerConsumeReset
   payload: ProviderConsumeResetCreditInput,
   success: ProviderConsumeResetCreditResult,
   error: Schema.Union([ProviderSetupError, UsageLimitSourceError, EnvironmentAuthorizationError]),
+});
+
+const WsProviderRestartRpc = Rpc.make(WS_METHODS.providerRestart, {
+  payload: ProviderSetupInput,
+  success: Schema.Void,
+  error: ProviderSetupRpcError,
 });
 
 const WsProviderAuthStartRpc = Rpc.make(WS_METHODS.providerAuthStart, {
@@ -2941,6 +2948,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsToolsAgentMcpServersRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
+  WsProviderRestartRpc,
   WsProviderAuthStartRpc,
   WsProviderAuthCompleteRpc,
   WsChatGptReconnectProfileRpc,

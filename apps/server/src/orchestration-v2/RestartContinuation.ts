@@ -205,6 +205,7 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
     readonly processLossCount?: number;
     readonly unheldQueuedRunIds?: ReadonlyArray<RunId>;
     readonly cause?: BackgroundWorkLossCause;
+    readonly providerRestart?: boolean;
   }) {
     const ids = { threadId: input.threadId, sourceRunId: input.sourceRunId };
     const skip = (reason: string) =>
@@ -220,6 +221,7 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
       { messageIds: [messageId], turnItemTypes: ["secret_request"] },
     );
     if (
+      !input.providerRestart &&
       !resolveProjectSettings(enabled, projection.thread.projectId).settings
         .continueThreadsAfterServerUpdate
     )

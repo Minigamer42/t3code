@@ -1,3 +1,4 @@
+import { useRestartProviderBackend } from "../../hooks/useRestartProviderBackend";
 import { usageAccessReadsSentence } from "@t3tools/client-runtime/state/usage-access";
 import {
   readInstanceCustomModels,
@@ -258,6 +259,7 @@ export function ProviderInstanceDetail({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const restartBackend = useRestartProviderBackend(environmentId ?? null);
   const { name, enabled, tone, summary, versionLabel, version, ...view } = providerInstanceView(
     { instance, provider, projectOverride, isUpdateDispatching },
     m,
@@ -582,6 +584,7 @@ export function ProviderInstanceDetail({
           </Alert>
         ) : null}
 
+        {enabled && provider?.installed ? <Button size="xs" variant="outline" disabled={readOnly || !restartBackend.allowed} onClick={() => void restartBackend.run(instanceId)}>{gt`Restart provider backend`}</Button> : null}
         {restartNotice ? (
           <Alert variant="info" role="status">
             <InfoIcon />
