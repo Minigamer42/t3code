@@ -1258,11 +1258,6 @@ function CheckoutGitActionsControl({
       : null,
   );
   const workflow = workflowQuery.data;
-  const stackQuery = useEnvironmentQuery(
-    activeEnvironmentId && gitCwd
-      ? gitEnvironment.stackStatus({ environmentId: activeEnvironmentId, input: { cwd: gitCwd } })
-      : null,
-  );
   const isSourceControlActionRunning = useSourceControlActionRunning(
     sourceControlScope,
     RUNNING_SOURCE_CONTROL_ACTIONS,
@@ -1270,9 +1265,7 @@ function CheckoutGitActionsControl({
   const isGitActionRunning = isSourceControlActionRunning || vcsActionState.isRunning || isRegeneratingDescription || workflow?.state === "running";
   const regenerationThread = useQuietThreadShell(activeThreadRef);
   const availableRegenerateCandidates = resolveRegeneratePullRequestCandidates(
-    gitStatusForActions,
     regenerationThread,
-    stackQuery.data,
   );
   const runRegenerateDescriptions = async (
     candidates: ReadonlyArray<RegeneratePullRequestCandidate>,
