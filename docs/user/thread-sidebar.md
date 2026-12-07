@@ -79,7 +79,7 @@ selection of unpinned threads together. You can also drag an unpinned thread ont
 group heading or one of its threads, or onto Active to remove its group assignment.
 Empty groups appear as drop targets while you drag.
 
-Empty groups stay in the move menu but disappear from the sidebar. Working,
+Empty groups stay in the move menu but disappear from the sidebar. Working, Watching,
 Snoozed, and Settled take precedence; a thread keeps its group assignment for when
 it returns to Active. Pinned threads stay separate. Groups are saved on this
 client and do not sync across devices.
