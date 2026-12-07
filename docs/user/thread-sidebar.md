@@ -41,6 +41,13 @@ Changing projects starts from that project's checkout. Files stay where they are
 
 New threads refresh their generated title after the first agent turn completes. Manually renaming or regenerating the title cancels that automatic refresh.
 
+### Watching threads
+
+When an agent ends its turn with a pull request watch or another monitor still active, the thread
+moves into **Watching**. It leaves that section when the agent resumes, needs your input, or stops
+watching. Pinned, snoozed, and settled threads keep their placement. Watching is available even
+when the Working section is turned off.
+
 ## Settle, snooze, and archive
 
 Use the thread menu. On web and desktop, `mod+z` undoes a change while the notice is visible.
