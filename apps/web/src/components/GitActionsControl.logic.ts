@@ -1,6 +1,6 @@
 import type { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@t3tools/contracts/orchestrationV2";
 import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
-import { canCreateStackLayer, getStackRestackRequired, getStackPushLabel, getStackHasMissingReviews } from "@t3tools/client-runtime/state/vcs";
+import { canCreateStackLayer, canPublishManagedStack, getStackRestackRequired, getStackPushLabel, getStackHasMissingReviews } from "@t3tools/client-runtime/state/vcs";
 import type { GitStackStatusResult } from "@t3tools/contracts/gitStack";
 import type {
   GitRunStackedActionResult,
@@ -215,7 +215,7 @@ export function buildMenuItems(
     !isBusy &&
     (!hasOpenPr || missingReviews) &&
     (missingReviews || hasDefaultBranchDelta || hasChanges || !hasBranch) &&
-    (needsFeatureBranch || !isBehind) &&
+    (needsFeatureBranch || !isBehind || canPublishManagedStack(gitStatus, stack)) &&
     (gitStatus.hasUpstream || hasPrimaryRemote);
 
   const branchItems: GitActionMenuItem[] =
@@ -451,6 +451,24 @@ export function resolveQuickAction(
       label: resolve(msg("Create feature branch")),
       disabled: false,
       kind: "create_branch",
+    };
+  }
+
+  if (
+    getStackHasMissingReviews(gitStatus, stack) &&
+    hasPrimaryRemote &&
+    (!isBehind || canPublishManagedStack(gitStatus, stack))
+  ) {
+    return {
+      label: getStackPushLabel(
+        gitStatus,
+        stack,
+        hasChanges ? "commit_push_pr" : "create_pr",
+        hasChanges ? `Commit, push & create ${terminology.shortLabel}` : createPrLabel,
+      ),
+      disabled: false,
+      kind: "run_action",
+      action: hasChanges ? "commit_push_pr" : "create_pr",
     };
   }
 
