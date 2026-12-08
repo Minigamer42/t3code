@@ -1,5 +1,6 @@
 import {
   canCreateStackLayer,
+  canPublishManagedStack,
   getStackRestackRequired,
   getStackPushLabel,
   getStackHasMissingReviews,
@@ -203,7 +204,7 @@ export function buildMenuItems(
     !isBusy &&
     (!hasOpenPr || missingReviews) &&
     (missingReviews || hasDefaultBranchDelta || hasChanges || !hasBranch) &&
-    (needsFeatureBranch || !isBehind) &&
+    (needsFeatureBranch || !isBehind || canPublishManagedStack(gitStatus, stack)) &&
     (gitStatus.hasUpstream || canPushWithoutUpstream);
 
   const branchItems: GitActionMenuItem[] =
@@ -398,6 +399,24 @@ export function resolveQuickAction(
       label: "Create feature branch",
       disabled: false,
       kind: "create_branch",
+    };
+  }
+
+  if (
+    getStackHasMissingReviews(gitStatus, stack) &&
+    hasPrimaryRemote &&
+    (!isBehind || canPublishManagedStack(gitStatus, stack))
+  ) {
+    return {
+      label: getStackPushLabel(
+        gitStatus,
+        stack,
+        hasChanges ? "commit_push_pr" : "create_pr",
+        hasChanges ? `Commit, push & create ${terminology.shortLabel}` : createPrLabel,
+      ),
+      disabled: false,
+      kind: "run_action",
+      action: hasChanges ? "commit_push_pr" : "create_pr",
     };
   }
 
