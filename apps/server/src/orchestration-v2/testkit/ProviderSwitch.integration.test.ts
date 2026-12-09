@@ -3083,7 +3083,7 @@ describe("orchestration v2 provider switching", () => {
         yield* Ref.set(backgroundWork, true);
 
         const commandId = CommandId.make(`command:settings-background-${change}:change`);
-        yield* orchestrator
+        const refused = yield* orchestrator
           .dispatch(
             change === "runtime-mode"
               ? {
@@ -3101,7 +3101,9 @@ describe("orchestration v2 provider switching", () => {
                     modelSelection: secondSelection,
                   },
           )
-          .pipe(Effect.ignore);
+          .pipe(Effect.flip);
+        assert.include(refused.message, "still running background agents or commands");
+        assert.include(refused.message, "Wait for them to finish");
         yield* worker.drain();
 
         const projection = yield* orchestrator.getThreadProjection(threadId);
@@ -3220,7 +3222,7 @@ describe("orchestration v2 provider switching", () => {
           assert.equal(codexSession?.status, "ready");
 
           const refused = yield* selectGrok("busy").pipe(Effect.flip);
-          assert.include(String(refused.cause), "still running background agents or commands");
+          assert.include(refused.message, "still running background agents or commands");
           yield* worker.drain();
           const unchanged = yield* orchestrator.getThreadProjection(threadId);
           assert.equal(unchanged.thread.providerInstanceId, CLAUDE_MODEL_SELECTION.instanceId);
