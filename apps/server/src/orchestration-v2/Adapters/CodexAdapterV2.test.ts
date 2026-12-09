@@ -1100,6 +1100,11 @@ describe("CodexAdapterV2 session initialize", () => {
     transcript: CodexReplay.CodexAppServerReplayTranscript,
     beforeEmitInbound?: CodexReplay.CodexAppServerReplayDriver["beforeEmitInbound"],
     compatibility?: CodexAdapterV2.CodexAdapterV2Options["compatibility"],
+    probe: Effect.Effect<unknown, CodexError.CodexAppServerError> = Effect.succeed({
+      account: null,
+      requiresOpenaiAuth: false,
+    }),
+    onRequest: (method: string) => Effect.Effect<void> = () => Effect.void,
   ) =>
     Effect.gen(function* () {
       const driver = yield* CodexReplay.makeReplayDriver(
@@ -1108,6 +1113,7 @@ describe("CodexAdapterV2 session initialize", () => {
       );
       let initializeRequests = 0;
       let threadStartRequests = 0;
+      let turnStartRequests = 0;
       const adapter = yield* CodexAdapterV2.makeCodexAdapterV2({
         instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
         settings: DEFAULT_CODEX_SETTINGS,
@@ -1123,11 +1129,20 @@ describe("CodexAdapterV2 session initialize", () => {
                 (client) =>
                   ({
                     ...client,
+                    raw: {
+                      ...client.raw,
+                      request: (method, params) =>
+                        method === "account/read" ? probe : client.raw.request(method, params),
+                    },
                     request: (method, params) =>
                       Effect.sync(() => {
                         if (method === "initialize") initializeRequests++;
                         if (method === "thread/start") threadStartRequests++;
-                      }).pipe(Effect.andThen(client.request(method, params))),
+                        if (method === "turn/start") turnStartRequests++;
+                      }).pipe(
+                        Effect.andThen(onRequest(method)),
+                        Effect.andThen(client.request(method, params)),
+                      ),
                   }) satisfies CodexClient.CodexAppServerClient["Service"],
               ),
               Effect.mapError(
@@ -1163,12 +1178,153 @@ describe("CodexAdapterV2 session initialize", () => {
         runtime,
         initializeRequests: () => initializeRequests,
         threadStartRequests: () => threadStartRequests,
+        turnStartRequests: () => turnStartRequests,
         events: runtime.events,
       };
     });
 
   const replayPreamble = (nativeThreadId: string) =>
     codexReplayPreamble({ nativeThreadId, nativeTurnId: "unused", prompt: "unused" });
+
+  it.effect.each([
+    "unresponsive",
+    "responsive",
+    "error reply",
+    "completed during probe",
+    "transient",
+    "idle",
+    "starting",
+    "configuring",
+    "stopping",
+  ] as const)("checks an active shared backend without replaying work: %s", (condition) =>
+    Effect.gen(function* () {
+      const nativeThreadId = "health-thread";
+      let probes = 0;
+      const blocked = yield* Deferred.make<void>();
+      const blockedMethod =
+        condition === "starting"
+          ? "turn/start"
+          : condition === "configuring"
+            ? "config/read"
+            : condition === "stopping"
+              ? "turn/interrupt"
+              : undefined;
+      const unresponsive = ["unresponsive", "starting", "configuring", "stopping"].includes(
+        condition,
+      );
+      const session = yield* openReplaySession(
+        makeCodexReplayTranscript({
+          scenario: `health-${condition}`,
+          entries: [
+            ...replayPreamble(nativeThreadId).slice(0, condition === "idle" ? 5 : undefined),
+            ...(condition === "completed during probe"
+              ? [
+                  {
+                    type: "emit_inbound" as const,
+                    label: "turn/completed",
+                    afterMs: 32_000,
+                    frame: {
+                      method: "turn/completed",
+                      params: {
+                        threadId: nativeThreadId,
+                        turn: makeCodexReplayTurn({ id: "unused", status: "completed" }),
+                      },
+                    },
+                  },
+                ]
+              : []),
+          ],
+        }),
+        undefined,
+        undefined,
+        Effect.suspend(() => {
+          probes++;
+          if (condition === "error reply") {
+            return Effect.fail(
+              new CodexError.CodexAppServerRequestError({
+                code: -32601,
+                errorMessage: "Method not found",
+              }),
+            );
+          }
+          return unresponsive ||
+            condition === "completed during probe" ||
+            (condition === "transient" && probes === 1)
+            ? Effect.never
+            : Effect.succeed({ account: null, requiresOpenaiAuth: false });
+        }),
+        (method) =>
+          method === blockedMethod
+            ? Deferred.succeed(blocked, undefined).pipe(Effect.andThen(Effect.never))
+            : Effect.void,
+      );
+      const providerThread = yield* session.ensureThread(nativeThreadId);
+      const reader = yield* Stream.runDrain(session.events).pipe(Effect.exit, Effect.forkScoped);
+      if (condition !== "idle") {
+        const starting = yield* session.runtime
+          .startTurn(
+            makeCodexTestTurnInput({
+              threadId: ThreadId.make(`thread-health-${condition}`),
+              providerThread,
+              now: yield* DateTime.now,
+              attemptId: RunAttemptId.make("attempt-health"),
+              text: "unused",
+            }),
+          )
+          .pipe(Effect.forkScoped);
+        if (condition === "starting" || condition === "configuring") {
+          yield* Deferred.await(blocked);
+        } else {
+          yield* Fiber.join(starting);
+        }
+        if (condition === "stopping") {
+          yield* session.runtime
+            .interruptTurn({
+              providerThread,
+              providerTurnId: (yield* IdAllocator.IdAllocatorV2).derive.providerTurn({
+                driver: CodexAdapterV2.CODEX_DRIVER_KIND,
+                nativeTurnId: "unused",
+              }),
+              requestRuntimeRestart: true,
+            })
+            .pipe(Effect.timeoutOption("15 seconds"), Effect.forkScoped);
+          yield* Deferred.await(blocked);
+        }
+      }
+      yield* TestClock.adjust(condition === "stopping" ? "25 seconds" : "40 seconds");
+
+      assert.equal(
+        probes,
+        condition === "idle"
+          ? 0
+          : condition === "responsive" || condition === "error reply"
+            ? 1
+            : 2,
+      );
+      if (unresponsive) {
+        assert.isDefined(reader.pollUnsafe(), "unanswered probes must retire the shared session");
+        assert.isTrue(Exit.isFailure(yield* Fiber.join(reader)));
+        assert.isTrue(Exit.isFailure(yield* session.ensureThread("after-stall").pipe(Effect.exit)));
+      } else {
+        assert.isUndefined(reader.pollUnsafe(), "a responsive or idle backend must stay alive");
+      }
+      assert.equal(session.threadStartRequests(), 1);
+      assert.equal(
+        session.turnStartRequests(),
+        condition === "idle" || condition === "configuring" ? 0 : 1,
+      );
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
 
   it.effect("sends one initialize when two threads start on a fresh session at once", () =>
     Effect.gen(function* () {

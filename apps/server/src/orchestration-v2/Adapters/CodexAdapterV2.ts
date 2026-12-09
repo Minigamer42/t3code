@@ -253,6 +253,8 @@ const decodeCodexBackgroundTerminalsListResponse = Schema.decodeUnknownEffect(
 // Initialize normally answers in under a second; leave room for a slow first launch.
 const CODEX_INITIALIZE_TIMEOUT = "30 seconds";
 const CODEX_THREAD_LOAD_TIMEOUT = "60 seconds";
+const CODEX_HEALTH_CHECK_INTERVAL = "30 seconds";
+const CODEX_HEALTH_CHECK_TIMEOUT = "5 seconds";
 const CodexThreadSampleResponse = Schema.Struct({ text: Schema.NullOr(Schema.String) });
 const decodeCodexThreadSampleResponse = Schema.decodeUnknownEffect(CodexThreadSampleResponse);
 export const CODEX_PROMPT_SUGGESTION_PROMPT =
@@ -2130,6 +2132,64 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         const pendingRootTurns = yield* Ref.make(
           new Map<string, ProviderAdapter.ProviderAdapterV2TurnInput>(),
         );
+        const healthCheckWake = yield* Queue.sliding<void>(1);
+        const healthCheckPermit = yield* Semaphore.make(1);
+        const checkResponsiveness = Effect.fn("CodexAdapterV2.checkResponsiveness")(function* (
+          reason: "watchdog" | "stop",
+        ) {
+          if ((yield* Ref.get(sessionFailure)) !== undefined) return;
+          const active = yield* Ref.get(activeTurns);
+          const pending = yield* Ref.get(pendingRootTurns);
+          if (active.size === 0 && pending.size === 0) return;
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            // Account reads stay local and do not wait for a model, tool, or token refresh.
+            const response = yield* client.raw
+              .request("account/read", { refreshToken: false })
+              .pipe(
+                Effect.catchTags({ CodexAppServerRequestError: () => Effect.void }),
+                Effect.timeoutOption(CODEX_HEALTH_CHECK_TIMEOUT),
+                Effect.orElseSucceed(() => Option.none()),
+              );
+            if (Option.isSome(response)) return;
+            yield* Effect.logWarning("orchestration-v2.codex-health-check-unanswered", {
+              providerSessionId: input.providerSessionId,
+              reason,
+              attempt,
+              activeTurns: active.size,
+              pendingStarts: pending.size,
+            });
+          }
+          if ((yield* Ref.get(sessionFailure)) !== undefined) return;
+          if (
+            (yield* Ref.get(activeTurns)).size === 0 &&
+            (yield* Ref.get(pendingRootTurns)).size === 0
+          )
+            return;
+          const error = new ProviderAdapter.ProviderAdapterEventStreamError({
+            driver: CODEX_PROVIDER,
+            providerSessionId: input.providerSessionId,
+            cause:
+              "Codex app-server did not answer two health checks. The shared backend was retired; interrupted work was not replayed.",
+          });
+          yield* Ref.set(sessionFailure, error);
+          yield* Effect.logWarning("orchestration-v2.codex-unresponsive-session-retired", {
+            providerSessionId: input.providerSessionId,
+            reason,
+            activeTurnIds: [...active.keys()].slice(0, 10),
+            pendingStarts: pending.size,
+          });
+          yield* Queue.fail(events, error);
+        }, healthCheckPermit.withPermit);
+        yield* Effect.gen(function* () {
+          yield* Queue.take(healthCheckWake);
+          while (
+            (yield* Ref.get(sessionFailure)) === undefined &&
+            ((yield* Ref.get(activeTurns)).size > 0 || (yield* Ref.get(pendingRootTurns)).size > 0)
+          ) {
+            yield* Effect.sleep(CODEX_HEALTH_CHECK_INTERVAL);
+            yield* checkResponsiveness("watchdog");
+          }
+        }).pipe(Effect.forever, Effect.forkScoped);
         const turnWaiters = yield* Ref.make(new Map<string, Deferred.Deferred<void, never>>());
         const subagentThreads = yield* Ref.make(new Map<string, CodexSubagentThreadContext>());
         const subagentSelections = new Map<string, Omit<ModelSelection, "instanceId">>();
@@ -2511,6 +2571,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             updated.set(input.nativeTurnId, context);
             return updated;
           });
+          yield* Queue.offer(healthCheckWake, undefined);
           if (continuation !== undefined && nativeThreadId != null) {
             capacityContinuations.delete(nativeThreadId);
           }
@@ -3126,6 +3187,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               updated.set(turn.nativeTurnId, activeContext);
               return updated;
             });
+            yield* Queue.offer(healthCheckWake, undefined);
             yield* emitSubagentTaskUpdate({
               subagent,
               status: "running",
@@ -7567,7 +7629,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
             codexInput: ReadonlyArray<CodexSchema.V2TurnStartParams__UserInput>,
           ) {
+            yield* ensureInitialized;
             const threadId = yield* getNativeThreadId(turnInput.providerThread);
+            yield* Ref.update(pendingRootTurns, (current) =>
+              new Map(current).set(threadId, turnInput),
+            );
+            yield* Queue.offer(healthCheckWake, undefined);
             const mcpSession = yield* mcpSessions.read(turnInput.threadId);
             const models = adapterOptions.models === undefined ? [] : yield* adapterOptions.models;
             const configuredReasoningSummary = yield* client
@@ -7590,11 +7657,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               omitServiceTier: adapterOptions.resolveRuntime !== undefined,
               ...(turnInput.appContext === undefined ? {} : { appContext: turnInput.appContext }),
               ...(configuredReasoningSummary === undefined ? {} : { configuredReasoningSummary }),
-            });
-            yield* Ref.update(pendingRootTurns, (current) => {
-              const updated = new Map(current);
-              updated.set(threadId, turnInput);
-              return updated;
             });
             yield* Ref.update(additionalContextByThread, (current) => {
               const next = new Map(current);
@@ -8032,10 +8094,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           ),
           compactThread: Effect.fn("CodexAdapterV2.compactThread")(
             function* (turnInput) {
+              yield* ensureInitialized;
               const threadId = yield* getNativeThreadId(turnInput.providerThread);
               yield* Ref.update(pendingRootTurns, (current) =>
                 new Map(current).set(threadId, turnInput),
               );
+              yield* Queue.offer(healthCheckWake, undefined);
               // Clear on interruption; a late turn/started must not be adopted after an interrupted start.
               yield* client.request("thread/compact/start", { threadId }).pipe(
                 Effect.onError(() =>
@@ -8676,6 +8740,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     else goalStops.delete(nativeThreadId);
                   }),
               ).pipe(
+                Effect.onExit((exit) =>
+                  Exit.isFailure(exit) && requestedInput.requestRuntimeRestart === true
+                    ? checkResponsiveness("stop").pipe(Effect.forkIn(scope), Effect.asVoid)
+                    : Effect.void,
+                ),
                 Effect.mapError((cause) =>
                   cause._tag === "ProviderAdapterInterruptTimeoutError"
                     ? cause
