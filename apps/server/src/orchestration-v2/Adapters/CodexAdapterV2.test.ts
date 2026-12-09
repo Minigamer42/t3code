@@ -64,6 +64,8 @@ import { TestClock } from "effect/testing";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as Scope from "effect/Scope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostResources from "../../resourceTelemetry/HostResources.ts";
+import * as ResourceTelemetry from "../../resourceTelemetry/ResourceTelemetry.ts";
 
 import packageJson from "../../../package.json" with { type: "json" };
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -1038,6 +1040,12 @@ describe("CodexAdapterV2 process exit", () => {
     let runningAgents = 0;
     const factoryLayer = CodexAdapterV2.layerAppServerClientFactory.pipe(
       Layer.provide(
+        Layer.mergeAll(
+          Layer.mock(HostResources.HostResources)({}),
+          Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
+        ),
+      ),
+      Layer.provide(
         Layer.mock(PortScanner.PortDiscovery)({
           trackAgent: () => {
             runningAgents += 1;
@@ -1105,6 +1113,7 @@ describe("CodexAdapterV2 session initialize", () => {
       requiresOpenaiAuth: false,
     }),
     onRequest: (method: string) => Effect.Effect<void> = () => Effect.void,
+    captureStallDiagnostics: Effect.Effect<void> = Effect.void,
   ) =>
     Effect.gen(function* () {
       const driver = yield* CodexReplay.makeReplayDriver(
@@ -1129,6 +1138,7 @@ describe("CodexAdapterV2 session initialize", () => {
                 (client) =>
                   ({
                     ...client,
+                    captureStallDiagnostics,
                     raw: {
                       ...client.raw,
                       request: (method, params) =>
@@ -1143,7 +1153,9 @@ describe("CodexAdapterV2 session initialize", () => {
                         Effect.andThen(onRequest(method)),
                         Effect.andThen(client.request(method, params)),
                       ),
-                  }) satisfies CodexClient.CodexAppServerClient["Service"],
+                  }) satisfies CodexClient.CodexAppServerClient["Service"] & {
+                    readonly captureStallDiagnostics: Effect.Effect<void>;
+                  },
               ),
               Effect.mapError(
                 (cause) =>
@@ -1196,10 +1208,13 @@ describe("CodexAdapterV2 session initialize", () => {
     "starting",
     "configuring",
     "stopping",
+    "diagnostics stuck",
+    "diagnostics failed",
   ] as const)("checks an active shared backend without replaying work: %s", (condition) =>
     Effect.gen(function* () {
       const nativeThreadId = "health-thread";
       let probes = 0;
+      let captures = 0;
       const blocked = yield* Deferred.make<void>();
       const blockedMethod =
         condition === "starting"
@@ -1209,9 +1224,14 @@ describe("CodexAdapterV2 session initialize", () => {
             : condition === "stopping"
               ? "turn/interrupt"
               : undefined;
-      const unresponsive = ["unresponsive", "starting", "configuring", "stopping"].includes(
-        condition,
-      );
+      const unresponsive = [
+        "unresponsive",
+        "starting",
+        "configuring",
+        "stopping",
+        "diagnostics stuck",
+        "diagnostics failed",
+      ].includes(condition);
       const session = yield* openReplaySession(
         makeCodexReplayTranscript({
           scenario: `health-${condition}`,
@@ -1257,6 +1277,17 @@ describe("CodexAdapterV2 session initialize", () => {
           method === blockedMethod
             ? Deferred.succeed(blocked, undefined).pipe(Effect.andThen(Effect.never))
             : Effect.void,
+        Effect.sync(() => {
+          captures++;
+        }).pipe(
+          Effect.andThen(
+            condition === "diagnostics stuck"
+              ? Effect.never
+              : condition === "diagnostics failed"
+                ? Effect.die("diagnostics unavailable")
+                : Effect.void,
+          ),
+        ),
       );
       const providerThread = yield* session.ensureThread(nativeThreadId);
       const reader = yield* Stream.runDrain(session.events).pipe(Effect.exit, Effect.forkScoped);
@@ -1291,7 +1322,7 @@ describe("CodexAdapterV2 session initialize", () => {
           yield* Deferred.await(blocked);
         }
       }
-      yield* TestClock.adjust(condition === "stopping" ? "25 seconds" : "40 seconds");
+      yield* TestClock.adjust(condition === "stopping" ? "25 seconds" : "42 seconds");
 
       assert.equal(
         probes,
@@ -1302,6 +1333,7 @@ describe("CodexAdapterV2 session initialize", () => {
             : 2,
       );
       if (unresponsive) {
+        assert.equal(captures, 1, "diagnostics must be captured before the event stream fails");
         assert.isDefined(reader.pollUnsafe(), "unanswered probes must retire the shared session");
         assert.isTrue(Exit.isFailure(yield* Fiber.join(reader)));
         assert.isTrue(Exit.isFailure(yield* session.ensureThread("after-stall").pipe(Effect.exit)));

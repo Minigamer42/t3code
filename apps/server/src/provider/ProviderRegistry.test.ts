@@ -1,4 +1,6 @@
 import * as CodexErrors from "effect-codex-app-server/errors";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
+import * as ResourceTelemetry from "../resourceTelemetry/ResourceTelemetry.ts";
 import { vi } from "vite-plus/test";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as CodexInstallation from "./CodexInstallation.ts";
@@ -572,6 +574,11 @@ const layerTestNodeServices = Layer.mergeAll(
       return yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
     }),
   ).pipe(Layer.provide(NodeServices.layer)),
+);
+
+const layerStallDiagnostics = Layer.mergeAll(
+  Layer.mock(HostResources.HostResources)({}),
+  Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
 );
 
 it.layer(
@@ -3942,6 +3949,7 @@ it.layer(
         const layerProviderRegistry = ProviderRegistry.layer.pipe(
           Layer.provideMerge(
             ProviderInstanceRegistryHydration.layer.pipe(
+              Layer.provide(layerStallDiagnostics),
               Layer.provide(
                 Layer.mergeAll(
                   PortScanner.layerTest,
@@ -4068,6 +4076,7 @@ it.layer(
         const layerProviderRegistry = ProviderRegistry.layer.pipe(
           Layer.provideMerge(
             ProviderInstanceRegistryHydration.layer.pipe(
+              Layer.provide(layerStallDiagnostics),
               Layer.provide(
                 Layer.mergeAll(
                   PortScanner.layerTest,
@@ -4211,6 +4220,7 @@ it.layer(
       readSeed = false;
       const services = yield* Layer.build(
         ProviderInstanceRegistryHydration.layer.pipe(
+          Layer.provide(layerStallDiagnostics),
           Layer.provide(
             Layer.mergeAll(
               PortScanner.layerTest,

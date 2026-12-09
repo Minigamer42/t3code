@@ -89,6 +89,9 @@ import type {
 import * as CodexClient from "effect-codex-app-server/client";
 import * as CodexErrors from "effect-codex-app-server/errors";
 import * as CodexSchema from "effect-codex-app-server/schema";
+import * as CodexStallDiagnostics from "../../provider/CodexStallDiagnostics.ts";
+import * as HostResources from "../../resourceTelemetry/HostResources.ts";
+import * as ResourceTelemetry from "../../resourceTelemetry/ResourceTelemetry.ts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -1484,7 +1487,9 @@ export interface CodexAppServerClientFactoryShape {
     readonly settings: CodexSettings;
     readonly environment: NodeJS.ProcessEnv;
   }) => Effect.Effect<
-    CodexClient.CodexAppServerClient["Service"],
+    CodexClient.CodexAppServerClient["Service"] & {
+      readonly captureStallDiagnostics?: Effect.Effect<void>;
+    },
     ProviderAdapter.ProviderAdapterOpenSessionError,
     Scope.Scope
   >;
@@ -1769,6 +1774,8 @@ export const layerAppServerClientFactory: Layer.Layer<
   | ChildProcessSpawner.ChildProcessSpawner
   | PortScanner.PortDiscovery
   | ProviderEventLoggers.ProviderEventLoggers
+  | HostResources.HostResources
+  | ResourceTelemetry.ResourceTelemetry
 > = Layer.effect(
   CodexAppServerClientFactory,
   Effect.gen(function* () {
@@ -1776,6 +1783,8 @@ export const layerAppServerClientFactory: Layer.Layer<
     const { native: nativeEventLogger } = yield* ProviderEventLoggers.ProviderEventLoggers;
     const agentScope = yield* AgentScope;
     const portDiscovery = yield* PortScanner.PortDiscovery;
+    const hostResources = yield* HostResources.HostResources;
+    const telemetry = yield* ResourceTelemetry.ResourceTelemetry;
 
     return CodexAppServerClientFactory.of({
       open: Effect.fn("CodexAdapterV2.open")(function* (input) {
@@ -1821,18 +1830,33 @@ export const layerAppServerClientFactory: Layer.Layer<
           nativeEventLogger,
           providerSessionId: input.providerSessionId,
         });
-        const clientOptions: CodexClient.CodexAppServerClientOptions =
-          protocolLogger === undefined
-            ? {}
-            : {
-                logIncoming: true,
-                logOutgoing: true,
-                logger: protocolLogger,
-              };
-        const context = yield* Layer.build(CodexClient.layerChildProcess(handle, clientOptions));
-        return yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
+        const diagnostics = yield* CodexStallDiagnostics.make({
+          pid: handle.pid,
+          providerSessionId: input.providerSessionId,
+        }).pipe(
+          Effect.provideService(HostResources.HostResources, hostResources),
+          Effect.provideService(ResourceTelemetry.ResourceTelemetry, telemetry),
+        );
+        const context = yield* Layer.build(
+          CodexClient.layerChildProcess(
+            {
+              ...handle,
+              stderr: handle.stderr.pipe(Stream.tap(diagnostics.observeStderr)),
+            },
+            {
+              logIncoming: true,
+              logOutgoing: true,
+              logger: (event) =>
+                diagnostics
+                  .observeProtocol(event)
+                  .pipe(Effect.andThen(protocolLogger?.(event) ?? Effect.void)),
+            },
+          ),
+        );
+        const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
           Effect.provide(context),
         );
+        return { ...client, captureStallDiagnostics: diagnostics.capture() };
       }),
     });
   }),
@@ -2182,6 +2206,17 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               "Codex app-server did not answer two health checks. The shared backend was retired; interrupted work was not replayed.",
           });
           yield* Ref.set(sessionFailure, error);
+          if (client.captureStallDiagnostics !== undefined) {
+            const captured = yield* client.captureStallDiagnostics.pipe(
+              Effect.timeoutOption("2 seconds"),
+              Effect.catchCause(() => Effect.succeedNone),
+            );
+            if (Option.isNone(captured)) {
+              yield* Effect.logWarning("orchestration-v2.codex-stall-diagnostics-unavailable", {
+                providerSessionId: input.providerSessionId,
+              });
+            }
+          }
           yield* Effect.logWarning("orchestration-v2.codex-unresponsive-session-retired", {
             providerSessionId: input.providerSessionId,
             reason,
