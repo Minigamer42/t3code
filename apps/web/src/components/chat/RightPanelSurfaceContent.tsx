@@ -15,6 +15,7 @@ import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
+import type { SideChatActions } from "./useSideChatActions";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
@@ -108,6 +109,7 @@ interface RightPanelSurfaceContentProps {
   readonly onOpenInMainView?:
     | ((surface: Extract<RightPanelSurface, { kind: "thread" | "linked-thread" }>) => void)
     | undefined;
+  readonly sideChatActions: SideChatActions;
 }
 
 type FilePanelSurface = Extract<RightPanelSurface, { kind: "files" | "file" }>;
@@ -417,6 +419,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
           parentRef={threadRef}
           surface={surface}
           parentPanel={props.sideChatParentPanel}
+          actions={props.sideChatActions}
           onClose={() => onCloseSurface(surface)}
           onBackToSubagents={props.onBackToSubagents}
           onOpenInMainView={
