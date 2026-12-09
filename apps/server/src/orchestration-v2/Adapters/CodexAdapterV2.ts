@@ -1803,6 +1803,16 @@ export const layerAppServerClientFactory: Layer.Layer<
               }),
           ),
         );
+        yield* Effect.logDebug("orchestration-v2.codex-app-server-started", {
+          providerSessionId: input.providerSessionId,
+          pid: handle.pid,
+        });
+        yield* Effect.addFinalizer(() =>
+          Effect.logDebug("orchestration-v2.codex-app-server-released", {
+            providerSessionId: input.providerSessionId,
+            pid: handle.pid,
+          }),
+        );
         // Its shells carry each thread's T3CODE_THREAD_ID, so port discovery reads listeners' threads.
         yield* Effect.acquireRelease(Effect.sync(portDiscovery.trackAgent), (release) =>
           Effect.sync(release),
