@@ -345,9 +345,9 @@ You can also choose **Side chat** from the **+** menu in the right panel. The si
 chat opens as a tab there, with its own composer. Side chats do not show in the
 sidebar. Find one again under **Side chats** in thread details.
 
-To keep a side chat as a regular thread, right-click its tab and choose **Promote
-to thread**. It opens in the sidebar with its conversation intact and remains
-available if you delete the original thread.
+To keep a side chat as a regular thread, open its **Side chat actions** (⋯) menu
+or right-click its tab and choose **Promote to thread**. It opens in the sidebar
+with its conversation intact and remains available if you delete the original thread.
 
 A side chat works in the same folder as the thread and starts with the permissions,
 model, and reasoning level shown in the thread's composer, including for its first
@@ -357,8 +357,8 @@ parent do not change existing side chats.
 To use what you learned, choose **Bring back**. The thread gets the side chat with
 your next message there. Bring back is available while the thread is idle.
 
-Choose **Settle** at the top of a side chat to close it and move it out of the
-active side-chat list. Expand **Settled side chats** in thread details to open it
+Choose **Settle** from the same menu to close the side chat and move it out of
+the active side-chat list. Expand **Settled side chats** in thread details to open it
 again; choose **Un-settle** to return it to the active list. On mobile, tap
 **Settled** in the side-chat row to find settled chats.
 

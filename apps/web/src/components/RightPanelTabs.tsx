@@ -5,6 +5,7 @@ import {
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import {
+  readThreadShell,
   useProjects,
   useQuietThreadShell,
   useServerConfigs,
@@ -105,6 +106,7 @@ import { PierreEntryIcon } from "./chat/PierreEntryIcon";
 import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
+import type { SideChatActions } from "./chat/useSideChatActions";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 
 export interface RightPanelTabsProps {
@@ -128,7 +130,7 @@ export interface RightPanelTabsProps {
   terminalLabelsById: ReadonlyMap<string, string>;
   onActivate: (surface: RightPanelSurface) => void;
   onRenameDevice?: (surfaceId: string, title: string) => void;
-  onPromoteSideChat?: ((threadId: ThreadId) => void) | undefined;
+  sideChatActions?: SideChatActions | undefined;
   onCloseSurface: (surface: RightPanelSurface) => void;
   onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
@@ -212,6 +214,8 @@ const SURFACE_UNAVAILABLE_HINTS = {
 
 type TabContextMenuAction =
   | "promote-side-chat"
+  | "settle-side-chat"
+  | "unsettle-side-chat"
   | "rename"
   | "copy-path"
   | "toggle-mute"
@@ -1185,8 +1189,12 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
     if (surfaceIndex < 0) return;
 
     const items: ContextMenuItem<TabContextMenuAction>[] = [];
-    if (surface.kind === "side-chat" && props.onPromoteSideChat) {
-      items.push({ id: "promote-side-chat", label: "Promote to thread" });
+    if (surface.kind === "side-chat" && props.sideChatActions && props.environmentId) {
+      items.push(
+        ...props.sideChatActions.items(
+          readThreadShell(scopeThreadRef(props.environmentId, surface.threadId)),
+        ),
+      );
     }
     if (surface.kind === "device" && props.onRenameDevice)
       items.push({ id: "rename", label: "Rename" });
@@ -1227,7 +1235,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
     const action = await api.contextMenu.show(items, { x: event.clientX, y: event.clientY });
     switch (action) {
       case "promote-side-chat":
-        if (surface.kind === "side-chat") props.onPromoteSideChat?.(surface.threadId);
+      case "settle-side-chat":
+      case "unsettle-side-chat":
+        if (surface.kind === "side-chat") void props.sideChatActions?.run(action, surface.threadId);
         break;
       case "rename":
         setRenamingDevice(surface.id);

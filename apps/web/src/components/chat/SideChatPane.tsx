@@ -11,12 +11,11 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import { Trash2Icon, XIcon } from "lucide-react";
+import { EllipsisIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { ComposerHandleContext } from "../../composerHandleContext";
-import { useThreadActions } from "../../hooks/useThreadActions";
 import { useClientSettings } from "../../hooks/useSettings";
 import { releaseComposerDraftUploads } from "../../lib/composerDraftUploads";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
@@ -28,6 +27,8 @@ import { useEnvironmentShellHasSnapshot } from "../../state/shell";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import ChatView from "../ChatView";
+import type { SideChatActions } from "./useSideChatActions";
+import { Menu, MenuTrigger, MenuPopup, MenuItem } from "../ui/menu";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -37,6 +38,7 @@ export default function SideChatPane(props: {
   readonly parentRef: ScopedThreadRef;
   readonly threadId: ThreadId;
   readonly parentPanel: SideChatParentPanel;
+  readonly actions: SideChatActions;
   readonly onClose: () => void;
 }) {
   const { parentRef, threadId } = props;
@@ -56,24 +58,6 @@ export default function SideChatPane(props: {
   const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
   const [bringingBack, setBringingBack] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [settling, setSettling] = useState(false);
-  const { settleThread } = useThreadActions();
-  const settleSideChat = async () => {
-    if (!canOperate || shell === null || settling) return;
-    setSettling(true);
-    const result = await settleThread(threadRef);
-    setSettling(false);
-    if (result._tag === "Success") {
-      useRightPanelStore.getState().closeSurface(parentRef, `side-chat:${threadId}`);
-    } else if (!isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      toastManager.add({
-        type: "error",
-        title: "Could not settle the side chat",
-        ...(error instanceof Error ? { description: error.message } : {}),
-      });
-    }
-  };
   const mergeRun = projection ? resolveLatestMergeBackRun(projection) : null;
   // A pending merge-back would fail the main thread's queued message, so the server refuses it.
   const bringBackBlockedReason = !canOperate
@@ -167,26 +151,31 @@ export default function SideChatPane(props: {
             {bringBackBlockedReason ?? "Adds this side chat to the main thread's next message."}
           </TooltipPopup>
         </Tooltip>
-        {shell !== null && shell.settledOverride !== "settled" ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  aria-label="Settle side chat"
-                  disabled={!canOperate || settling || threadRuntimeIsActive(shell.runtime)}
-                  onClick={() => void settleSideChat()}
-                >
-                  {settling ? "Settling..." : "Settle"}
-                </Button>
-              }
-            />
-            <TooltipPopup side="bottom">
-              Move to Settled side chats. You can reopen it from thread details.
-            </TooltipPopup>
-          </Tooltip>
-        ) : null}
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Side chat actions"
+                disabled={shell === null}
+              />
+            }
+          >
+            <EllipsisIcon />
+          </MenuTrigger>
+          <MenuPopup align="end" width="content">
+            {props.actions.items(shell).map((item) => (
+              <MenuItem
+                key={item.id}
+                disabled={item.disabled}
+                onClick={() => void props.actions.run(item.id, threadId)}
+              >
+                {item.label}
+              </MenuItem>
+            ))}
+          </MenuPopup>
+        </Menu>
         <Button
           variant="ghost"
           size="icon-xs"

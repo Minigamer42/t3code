@@ -43,6 +43,7 @@ import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
 import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
 import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
 import { useStableCallback } from "../hooks/useStableCallback";
+import { useSideChatActions } from "./chat/useSideChatActions";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
@@ -2874,6 +2875,12 @@ export default function ChatView(props: ChatViewProps) {
       params: buildThreadRouteParams(scopeThreadRef(parentRef.environmentId, sideThreadId)),
     });
   });
+  const sideChatActions = useSideChatActions(
+    activeThreadRef,
+    canOperateThread && serverConfig?.environment.capabilities.promoteSideChats === true
+      ? promoteSideChatStable
+      : undefined,
+  );
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   const sendSideChatStable = useStableCallback((prompt: string) => sideChat.open(prompt));
   const { onConfirmRevertStable, onForkFromRunStable, onRevertTimelineTurnStable } =
@@ -3267,6 +3274,7 @@ export default function ChatView(props: ChatViewProps) {
       onSendAnnotation={sendPreviewAnnotationStable}
       onCloseSurface={closeRightPanelSurface}
       sideChatParentPanel={sideChatParentPanel}
+      sideChatActions={sideChatActions}
       terminal={{
         launchContext: activeTerminalLaunchContext ?? null,
         keybindings,
@@ -4038,11 +4046,7 @@ export default function ChatView(props: ChatViewProps) {
           desktopByTabId={activePreviewState.desktopByTabId}
           previewRuntimeTabId={resolvePreviewRuntimeTabId}
           terminalLabelsById={activeTerminalLabelsById}
-          onPromoteSideChat={
-            canOperateThread && serverConfig?.environment.capabilities.promoteSideChats === true
-              ? promoteSideChatStable
-              : undefined
-          }
+          sideChatActions={sideChatActions}
           onActivate={activateRightPanelSurfaceStable}
           onCloseSurface={closeRightPanelSurfaceStable}
           onRenameDevice={(surfaceId, title) => {
