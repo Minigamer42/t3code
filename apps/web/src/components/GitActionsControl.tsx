@@ -1133,8 +1133,8 @@ function CheckoutGitActionsControl({
   const refreshVcsStatus = useAtomCommand(vcsEnvironment.refreshStatus, {
     reportFailure: false,
   });
-
-  const { data: gitStatus, error: gitStatusError } = gitStatusQuery;
+  const { data: gitStatus, error: gitStatusQueryError } = gitStatusQuery;
+  const gitStatusError = gitStatusQueryError ?? gitStatus?.localStatusError;
   const sourceControlPresentation = getSourceControlPresentation(gitStatus?.sourceControlProvider);
   const changeRequestTerminology = sourceControlPresentation.terminology;
   const SourceControlIcon = sourceControlPresentation.Icon;
@@ -1991,6 +1991,7 @@ function CheckoutGitActionsControl({
         disabled={
           !canWriteSourceControl ||
           isGitActionRunning ||
+          Boolean(gitStatusError) ||
           (!activeServerThread && !canRewriteCommitMessages(gitStatusForActions))
         }
         onClick={() => setIsRewriteCommitsDialogOpen(true)}
