@@ -334,6 +334,7 @@ describe("applyGitStatusStreamEvent", () => {
 
   it("preserves local-only fields when applying a remote update", () => {
     const current: VcsStatusResult = {
+      localStatusError: "Git index is locked.",
       isRepo: true,
       sourceControlProvider: {
         kind: SourceControlProviderKind.make("github"),
