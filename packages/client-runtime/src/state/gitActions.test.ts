@@ -48,6 +48,28 @@ const openPr = {
 };
 
 describe("git action copy", () => {
+  it.each([false, true])(
+    "treats a locked status as unavailable with cached changes %s",
+    (hasWorkingTreeChanges) => {
+      const localStatusError = "Git index is locked. Retrying status automatically.";
+      const locked = status({ localStatusError, hasWorkingTreeChanges });
+      const commit = buildMenuItems(locked, false).find((item) => item.id === "commit")!;
+      expect(commit.disabled).toBe(true);
+      expect(
+        getGitActionDisabledReason({
+          item: commit,
+          gitStatus: locked,
+          isBusy: false,
+          hasOriginRemote: true,
+        }),
+      ).toBe(localStatusError);
+      expect(resolveQuickAction(locked, false)).toMatchObject({
+        disabled: true,
+        hint: localStatusError,
+      });
+    },
+  );
+
   it("says PR for a GitHub ref", () => {
     expect(resolveQuickAction(status({ aheadCount: 1 }), false).label).toBe("Push & create PR");
     expect(resolveQuickAction(status({ pr: openPr }), false).label).toBe("View PR");

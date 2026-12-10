@@ -995,7 +995,8 @@ export default function GitActionsControl({
       requestVcsStatusRefresh(refreshVcsStatus, activeEnvironmentId, gitCwd);
     }
   }, [activeEnvironmentId, threadRefreshKey, gitCwd, refreshVcsStatus]);
-  const { data: gitStatus, error: gitStatusError } = gitStatusQuery;
+  const { data: gitStatus, error: gitStatusQueryError } = gitStatusQuery;
+  const gitStatusError = gitStatusQueryError ?? gitStatus?.localStatusError;
   const sourceControlPresentation = getSourceControlPresentation(gitStatus?.sourceControlProvider);
   const changeRequestTerminology = sourceControlPresentation.terminology;
   const SourceControlIcon = sourceControlPresentation.Icon;
@@ -1753,6 +1754,7 @@ export default function GitActionsControl({
         disabled={
           !canWriteSourceControl ||
           isGitActionRunning ||
+          Boolean(gitStatusError) ||
           (!activeServerThread && !canRewriteCommitMessages(gitStatusForActions))
         }
         onClick={() => setIsRewriteCommitsDialogOpen(true)}

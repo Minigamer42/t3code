@@ -30,6 +30,7 @@ export function menuItemIconName(
 export function statusSummary(
   gitStatus: {
     readonly isRepo?: boolean;
+    readonly localStatusError?: string;
     readonly hasWorkingTreeChanges?: boolean;
     readonly workingTree?: { readonly files: readonly { readonly path: string }[] };
     readonly aheadCount?: number;
@@ -41,6 +42,8 @@ export function statusSummary(
   if (!gitStatus) {
     return "Loading branch status\u2026";
   }
+
+  if (gitStatus.localStatusError) return "Git status unavailable";
 
   if (!gitStatus.isRepo) {
     return "Not a git repository";
