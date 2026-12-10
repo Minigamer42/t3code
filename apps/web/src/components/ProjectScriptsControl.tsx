@@ -104,9 +104,7 @@ export default function ProjectScriptsControl({
   }
   const [editorRequest, setEditorRequest] = useState<ProjectScriptEditorRequest | null>(null);
 
-  const primaryScript =
-    (preferredScriptId ? scripts.find((script) => script.id === preferredScriptId) : undefined) ??
-    primaryProjectScript(scripts);
+  const primaryScript = primaryProjectScript(scripts, preferredScriptId);
   const importableScripts = fileScripts.filter(
     (fileScript) =>
       !scripts.some(

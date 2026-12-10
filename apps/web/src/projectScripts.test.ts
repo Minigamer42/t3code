@@ -59,6 +59,13 @@ describe("projectScripts helpers", () => {
     expect(setupProjectScript(scripts)?.id).toBe("setup");
     expect(settleProjectScript(scripts)?.id).toBe("clean");
     expect(primaryProjectScript(scripts.filter((script) => script.id === "clean"))).toBeNull();
+    expect(primaryProjectScript(scripts.filter((script) => script.id !== "test"))).toBeNull();
+    expect(primaryProjectScript(scripts, "setup")?.id).toBe("test");
+    expect(primaryProjectScript(scripts, "clean")?.id).toBe("clean");
+    expect(primaryProjectScript(scripts.slice(0, 1), "setup")).toBeNull();
+    const anotherManualScript = { ...scripts[2]!, id: "dev", name: "Dev" };
+    expect(primaryProjectScript([...scripts, anotherManualScript], "dev")?.id).toBe("dev");
+    expect(primaryProjectScript(scripts, "deleted")?.id).toBe("test");
   });
 
   it("moves the setup and settle roles to the script that claims them", () => {
