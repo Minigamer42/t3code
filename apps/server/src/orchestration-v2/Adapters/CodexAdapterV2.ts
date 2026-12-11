@@ -89,6 +89,7 @@ import type {
 import * as CodexClient from "effect-codex-app-server/client";
 import * as CodexErrors from "effect-codex-app-server/errors";
 import * as CodexSchema from "effect-codex-app-server/schema";
+import * as MemoryPressure from "../../process/memoryPressure.ts";
 import * as CodexStallDiagnostics from "../../provider/CodexStallDiagnostics.ts";
 import * as HostResources from "../../resourceTelemetry/HostResources.ts";
 import * as ResourceTelemetry from "../../resourceTelemetry/ResourceTelemetry.ts";
@@ -1489,6 +1490,7 @@ export interface CodexAppServerClientFactoryShape {
   }) => Effect.Effect<
     CodexClient.CodexAppServerClient["Service"] & {
       readonly captureStallDiagnostics?: Effect.Effect<void>;
+      readonly readMemoryPressure?: Effect.Effect<boolean>;
     },
     ProviderAdapter.ProviderAdapterOpenSessionError,
     Scope.Scope
@@ -1776,6 +1778,7 @@ export const layerAppServerClientFactory: Layer.Layer<
   | ProviderEventLoggers.ProviderEventLoggers
   | HostResources.HostResources
   | ResourceTelemetry.ResourceTelemetry
+  | FileSystem.FileSystem
 > = Layer.effect(
   CodexAppServerClientFactory,
   Effect.gen(function* () {
@@ -1785,6 +1788,8 @@ export const layerAppServerClientFactory: Layer.Layer<
     const portDiscovery = yield* PortScanner.PortDiscovery;
     const hostResources = yield* HostResources.HostResources;
     const telemetry = yield* ResourceTelemetry.ResourceTelemetry;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const platform = yield* HostProcess.Platform;
 
     return CodexAppServerClientFactory.of({
       open: Effect.fn("CodexAdapterV2.open")(function* (input) {
@@ -1856,7 +1861,14 @@ export const layerAppServerClientFactory: Layer.Layer<
         const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
           Effect.provide(context),
         );
-        return { ...client, captureStallDiagnostics: diagnostics.capture() };
+        return {
+          ...client,
+          captureStallDiagnostics: diagnostics.capture(),
+          readMemoryPressure: MemoryPressure.readForProcess(handle.pid).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(HostProcess.Platform, platform),
+          ),
+        };
       }),
     });
   }),
@@ -2040,24 +2052,43 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         const sessionFailure = yield* Ref.make<
           ProviderAdapter.ProviderAdapterEventStreamError | undefined
         >(undefined);
+        const readMemoryPressure = (client.readMemoryPressure ?? Effect.succeed(false)).pipe(
+          Effect.timeoutOption("1 second"),
+          Effect.catchCause(() => Effect.succeedNone),
+          Effect.map((pressure) => Option.getOrElse(pressure, () => false)),
+        );
         const requestTimeout = (
           method: string,
           duration: "30 seconds" | "60 seconds" = CODEX_THREAD_LOAD_TIMEOUT,
         ) =>
-          Effect.timeoutOrElse({
-            duration,
-            orElse: () => {
-              const error = new ProviderAdapter.ProviderAdapterEventStreamError({
-                driver: CODEX_PROVIDER,
+          Effect.fn("CodexAdapterV2.requestWithMemoryGrace")(function* <A, E, R>(
+            request: Effect.Effect<A, E, R>,
+          ) {
+            // Keep the original RPC pending: re-sending a timed-out start can duplicate work.
+            const pending = yield* request.pipe(Effect.forkScoped);
+            let waitMs = duration === "30 seconds" ? 30_000 : 60_000;
+            let backoffMs = 5_000;
+            while (true) {
+              const result = yield* Fiber.await(pending).pipe(Effect.timeoutOption(waitMs));
+              if (Option.isSome(result)) return yield* result.value;
+              if (!(yield* readMemoryPressure)) break;
+              yield* Effect.logWarning("orchestration-v2.codex-waiting-for-memory", {
                 providerSessionId: input.providerSessionId,
-                cause: `Codex app-server did not answer ${method} within ${duration}.`,
+                method,
+                retryDelayMs: backoffMs,
               });
-              return Ref.set(sessionFailure, error).pipe(
-                Effect.andThen(Queue.fail(events, error)),
-                Effect.andThen(Effect.fail(error)),
-              );
-            },
-          });
+              waitMs = backoffMs;
+              backoffMs = Math.min(backoffMs * 2, 60_000);
+            }
+            const error = new ProviderAdapter.ProviderAdapterEventStreamError({
+              driver: CODEX_PROVIDER,
+              providerSessionId: input.providerSessionId,
+              cause: `Codex app-server did not answer ${method} within ${duration}.`,
+            });
+            yield* Ref.set(sessionFailure, error);
+            yield* Queue.fail(events, error);
+            return yield* error;
+          }, Effect.scoped);
         // Codex rejects a second initialize on the shared app-server.
         const initializePermit = yield* Semaphore.make(1);
         const ensureInitialized = initializePermit.withPermit(
@@ -2168,6 +2199,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         );
         const healthCheckWake = yield* Queue.sliding<void>(1);
         const healthCheckPermit = yield* Semaphore.make(1);
+        let memoryBackoffMs = 0;
         const checkResponsiveness = Effect.fn("CodexAdapterV2.checkResponsiveness")(function* (
           reason: "watchdog" | "stop",
         ) {
@@ -2184,7 +2216,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 Effect.timeoutOption(CODEX_HEALTH_CHECK_TIMEOUT),
                 Effect.orElseSucceed(() => Option.none()),
               );
-            if (Option.isSome(response)) return;
+            if (Option.isSome(response)) {
+              memoryBackoffMs = 0;
+              return;
+            }
             yield* Effect.logWarning("orchestration-v2.codex-health-check-unanswered", {
               providerSessionId: input.providerSessionId,
               reason,
@@ -2199,6 +2234,15 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             (yield* Ref.get(pendingRootTurns)).size === 0
           )
             return;
+          if (reason === "watchdog" && (yield* readMemoryPressure)) {
+            memoryBackoffMs = Math.min(memoryBackoffMs === 0 ? 5_000 : memoryBackoffMs * 2, 60_000);
+            yield* Effect.logWarning("orchestration-v2.codex-waiting-for-memory", {
+              providerSessionId: input.providerSessionId,
+              reason,
+              retryDelayMs: memoryBackoffMs,
+            });
+            return;
+          }
           const error = new ProviderAdapter.ProviderAdapterEventStreamError({
             driver: CODEX_PROVIDER,
             providerSessionId: input.providerSessionId,
@@ -2231,7 +2275,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             (yield* Ref.get(sessionFailure)) === undefined &&
             ((yield* Ref.get(activeTurns)).size > 0 || (yield* Ref.get(pendingRootTurns)).size > 0)
           ) {
-            yield* Effect.sleep(CODEX_HEALTH_CHECK_INTERVAL);
+            yield* Effect.sleep(memoryBackoffMs || CODEX_HEALTH_CHECK_INTERVAL);
             yield* checkResponsiveness("watchdog");
           }
         }).pipe(Effect.forever, Effect.forkScoped);

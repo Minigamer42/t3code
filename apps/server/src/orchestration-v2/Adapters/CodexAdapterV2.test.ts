@@ -1043,6 +1043,7 @@ describe("CodexAdapterV2 process exit", () => {
         Layer.mergeAll(
           Layer.mock(HostResources.HostResources)({}),
           Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
+          Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({})),
         ),
       ),
       Layer.provide(
@@ -1114,6 +1115,7 @@ describe("CodexAdapterV2 session initialize", () => {
     }),
     onRequest: (method: string) => Effect.Effect<void> = () => Effect.void,
     captureStallDiagnostics: Effect.Effect<void> = Effect.void,
+    readMemoryPressure: Effect.Effect<boolean> = Effect.succeed(false),
   ) =>
     Effect.gen(function* () {
       const driver = yield* CodexReplay.makeReplayDriver(
@@ -1139,6 +1141,7 @@ describe("CodexAdapterV2 session initialize", () => {
                   ({
                     ...client,
                     captureStallDiagnostics,
+                    readMemoryPressure,
                     raw: {
                       ...client.raw,
                       request: (method, params) =>
@@ -1155,6 +1158,7 @@ describe("CodexAdapterV2 session initialize", () => {
                       ),
                   }) satisfies CodexClient.CodexAppServerClient["Service"] & {
                     readonly captureStallDiagnostics: Effect.Effect<void>;
+                    readonly readMemoryPressure: Effect.Effect<boolean>;
                   },
               ),
               Effect.mapError(
@@ -1210,11 +1214,14 @@ describe("CodexAdapterV2 session initialize", () => {
     "stopping",
     "diagnostics stuck",
     "diagnostics failed",
+    "pressure unavailable",
+    "memory pressure",
   ] as const)("checks an active shared backend without replaying work: %s", (condition) =>
     Effect.gen(function* () {
       const nativeThreadId = "health-thread";
       let probes = 0;
       let captures = 0;
+      let pressured = condition === "memory pressure";
       const blocked = yield* Deferred.make<void>();
       const blockedMethod =
         condition === "starting"
@@ -1231,6 +1238,7 @@ describe("CodexAdapterV2 session initialize", () => {
         "stopping",
         "diagnostics stuck",
         "diagnostics failed",
+        "pressure unavailable",
       ].includes(condition);
       const session = yield* openReplaySession(
         makeCodexReplayTranscript({
@@ -1268,6 +1276,7 @@ describe("CodexAdapterV2 session initialize", () => {
             );
           }
           return unresponsive ||
+            pressured ||
             condition === "completed during probe" ||
             (condition === "transient" && probes === 1)
             ? Effect.never
@@ -1288,6 +1297,9 @@ describe("CodexAdapterV2 session initialize", () => {
                 : Effect.void,
           ),
         ),
+        condition === "pressure unavailable"
+          ? Effect.never
+          : Effect.sync(() => pressured || condition === "stopping"),
       );
       const providerThread = yield* session.ensureThread(nativeThreadId);
       const reader = yield* Stream.runDrain(session.events).pipe(Effect.exit, Effect.forkScoped);
@@ -1339,6 +1351,16 @@ describe("CodexAdapterV2 session initialize", () => {
         assert.isTrue(Exit.isFailure(yield* session.ensureThread("after-stall").pipe(Effect.exit)));
       } else {
         assert.isUndefined(reader.pollUnsafe(), "a responsive or idle backend must stay alive");
+      }
+      if (condition === "memory pressure") {
+        yield* TestClock.adjust("13 seconds");
+        assert.equal(probes, 4, "the first memory wait backs off for five seconds");
+        yield* TestClock.adjust("20 seconds");
+        assert.equal(probes, 6, "the next memory wait backs off for ten seconds");
+        pressured = false;
+        yield* TestClock.adjust("20 seconds");
+        assert.equal(probes, 7);
+        assert.isUndefined(reader.pollUnsafe(), "recovery must preserve the original turn");
       }
       assert.equal(session.threadStartRequests(), 1);
       assert.equal(
@@ -1650,6 +1672,75 @@ describe("CodexAdapterV2 session initialize", () => {
         assert.isTrue(Exit.isFailure(next));
         assert.equal(session.initializeRequests(), 1);
         assert.equal(session.threadStartRequests(), 1);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
+
+  it.effect.each(["recovered", "cancelled", "still hung"] as const)(
+    "waits for memory during initialize without re-sending the RPC: %s",
+    (outcome) =>
+      Effect.gen(function* () {
+        const awaitingResponse = yield* Deferred.make<void>();
+        const releaseResponse = yield* Deferred.make<void>();
+        let pressured = true;
+        let pressureReads = 0;
+        const session = yield* openReplaySession(
+          makeCodexReplayTranscript({
+            scenario: `initialize-memory-${outcome}`,
+            entries: replayPreamble("memory-thread").slice(0, 5),
+          }),
+          (entry) =>
+            entry.label === "initialize"
+              ? Deferred.succeed(awaitingResponse, undefined).pipe(
+                  Effect.andThen(Deferred.await(releaseResponse)),
+                )
+              : Effect.void,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          Effect.sync(() => {
+            pressureReads++;
+            return pressured;
+          }),
+        );
+        const reader = yield* Stream.runDrain(session.events).pipe(Effect.exit, Effect.forkScoped);
+        const loading = yield* session
+          .ensureThread("memory-thread")
+          .pipe(Effect.exit, Effect.forkScoped);
+        yield* Deferred.await(awaitingResponse);
+        yield* TestClock.adjust("45 seconds");
+        assert.isUndefined(loading.pollUnsafe());
+        assert.isUndefined(reader.pollUnsafe());
+        assert.equal(pressureReads, 3);
+        assert.equal(session.initializeRequests(), 1);
+        if (outcome === "recovered") {
+          pressured = false;
+          yield* Deferred.succeed(releaseResponse, undefined);
+          assert.isTrue(Exit.isSuccess(yield* Fiber.join(loading)));
+          assert.isUndefined(reader.pollUnsafe());
+        } else if (outcome === "cancelled") {
+          yield* Fiber.interrupt(loading);
+          assert.isUndefined(
+            reader.pollUnsafe(),
+            "cancellation must not retire the shared backend",
+          );
+        } else {
+          pressured = false;
+          yield* TestClock.adjust("20 seconds");
+          assert.isTrue(Exit.isFailure(yield* Fiber.join(loading)));
+          assert.isTrue(Exit.isFailure(yield* Fiber.join(reader)));
+        }
+        assert.equal(session.initializeRequests(), 1);
       }).pipe(
         Effect.scoped,
         Effect.provide(
