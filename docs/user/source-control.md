@@ -53,6 +53,8 @@ On web or desktop open **Diff** in the right panel. In the source picker choose 
 
 Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft comments stay local until submitted. **Load new commits** before submitting or merging if the branch changed. On mobile choose **Work on PR** to start a worktree on that branch.
 
+Descriptions use the published source and target branches, so push your commits before regenerating a description.
+
 For stacked branches, T3 Code looks for the nearest published ancestor branch with an open
 review. It targets that branch and generates the title and description from only the changes
 above it. An explicitly configured target takes priority. If equally close branches have open

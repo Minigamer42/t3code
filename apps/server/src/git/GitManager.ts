@@ -111,7 +111,11 @@ import type { ProviderChangeRequestActivity } from "@t3tools/source-control-core
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { createdPullRequestKey } from "./linkCreatedPullRequest.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import { extractBranchNameFromRemoteRef } from "./remoteRefs.ts";
+import {
+  extractBranchNameFromRemoteRef,
+  parseRemoteNames,
+  parseRemoteRefWithRemoteNames,
+} from "./remoteRefs.ts";
 import * as StackReviewDependencies from "./StackReviewDependencies.ts";
 import * as BranchStackWorkflow from "./BranchStackWorkflow.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
@@ -418,8 +422,9 @@ const PR_LOOKUP_GIT_STATE_TTL = Duration.minutes(5);
 // Turn end looks up the PR ~0.5 s after local status; older reads are read again.
 const LOCAL_STATUS_GIT_READS_HANDOFF_TTL = Duration.seconds(5);
 const SETTLED_PR_LOOKUP_RECHECK_INTERVAL = Duration.minutes(15);
-const PR_THREAD_CONTEXT_BYTES = 16_000;
-const NO_THREAD_CONTEXT = { history: undefined, producedBy: undefined };
+// Shared by every background caller (backfill, settlement, cleanup), so startup discovery
+// cannot fill the git and forge process slots that foreground work also needs.
+const BRANCH_PR_LOOKUP_CONCURRENCY = 4;
 const isSourceControlProviderError = Schema.is(SourceControlProviderError);
 const isGitManagerError = Schema.is(GitManagerError);
 
@@ -3753,10 +3758,7 @@ export const make = Effect.gen(function* () {
     cwd: string,
     baseBranch: string,
     headBranch: string,
-    threadId?: ThreadId,
-    baseRef?: string,
-    refs?: { readonly base: string; readonly head: string },
-    localBranch = headBranch,
+    refs: { readonly base: string; readonly head: string },
   ) {
     const provider = yield* sourceControlProvider(cwd);
     const creationRules =
@@ -3773,15 +3775,14 @@ export const make = Effect.gen(function* () {
             ),
           )
         : null;
-    const baseRangeRef = refs?.base ?? (yield* resolveBaseRangeRef(cwd, baseRef ?? baseBranch));
-    const { rangeContext, stylePolicy, repositoryChangeRequestInstructions, changeRequestTemplate, thread } = yield* Effect.all({
-      rangeContext: gitCore.readRangeContext(cwd, baseRangeRef, refs?.head),
+    const baseRangeRef = refs.base;
+    const { rangeContext, stylePolicy, repositoryChangeRequestInstructions, changeRequestTemplate } = yield* Effect.all({
+      rangeContext: gitCore.readRangeContext(cwd, baseRangeRef, refs.head),
       stylePolicy: resolveStylePolicy(cwd, settings),
       repositoryChangeRequestInstructions: readRepositoryInstructions(cwd, ".t3code/change-request.md"),
       changeRequestTemplate: settings.style.followChangeRequestTemplates && provider.readChangeRequestTemplate
         ? provider.readChangeRequestTemplate({ cwd, treeish: baseRangeRef }).pipe(Effect.map(Option.getOrUndefined))
         : Effect.undefined,
-      thread: readThreadContext(threadId),
     }, { concurrency: "unbounded" });
     const policy =
       repositoryChangeRequestInstructions
@@ -3795,7 +3796,6 @@ export const make = Effect.gen(function* () {
               .join("\n\n"),
           }
         : stylePolicy;
-    const { history: threadContext, producedBy } = thread;
     const additionalContext = yield* readChangeRequestContext({ cwd, baseBranch, headBranch }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
@@ -3811,8 +3811,6 @@ export const make = Effect.gen(function* () {
       diffPatch: limitContext(rangeContext.diffPatch, 60_000),
       ...(changeRequestTemplate ? { changeRequestTemplate } : {}),
       ...(policy ? { policy } : {}),
-      ...(threadContext ? { threadContext } : {}),
-      producedBy,
       additionalContext,
       modelSelection: settings.modelSelection,
       projectId: settings.projectId,
@@ -3822,6 +3820,41 @@ export const make = Effect.gen(function* () {
       body: creationRules ? stripMergeRequestCreationActions(generated.body) : generated.body,
       creationRules,
     };
+  });
+
+  const fetchBranchCommit = Effect.fn("GitManager.fetchBranchCommit")(function* (
+    cwd: string,
+    remote: string,
+    branch: string,
+  ) {
+    // After-push hooks can fetch concurrently; keep each snapshot off FETCH_HEAD.
+    const ref = `refs/t3/change-request/${yield* randomUUIDv4(cwd)}`;
+    return yield* Effect.gen(function* () {
+      yield* gitCore.execute({
+        operation: "GitManager.fetchBranchCommit",
+        cwd,
+        args: [
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          "--no-write-fetch-head",
+          "--",
+          remote,
+          `refs/heads/${branch}:${ref}`,
+        ],
+      });
+      return (yield* gitCore.resolveCommit({ cwd, revision: ref })).commitSha;
+    }).pipe(
+      Effect.ensuring(
+        gitCore
+          .execute({
+            operation: "GitManager.fetchBranchCommit.cleanup",
+            cwd,
+            args: ["update-ref", "-d", ref],
+          })
+          .pipe(Effect.ignore),
+      ),
+    );
   });
 
   const verifyPublishedPrHead = Effect.fn("GitManager.verifyPublishedPrHead")(function* (
@@ -3889,6 +3922,7 @@ export const make = Effect.gen(function* () {
       readonly baseRef: string;
       readonly headBranch: string;
       readonly branch: string;
+      readonly refs: { readonly base: string; readonly head: string };
     }) => Effect.Effect<{ readonly title: string; readonly body: string; readonly creationRules?: VcsProjectConfig.MergeRequestCreationRules | null }, E>,
     expectedBranch?: string,
     stackParent?: string,
@@ -3986,22 +4020,64 @@ export const make = Effect.gen(function* () {
     }
     if (onCreate) yield* onCreate();
     const { baseBranch, baseRef } = yield* resolveBase;
-    const generated = yield* content({
-      branch,
-      provider,
-      baseBranch,
-      baseRef,
-      headBranch: headContext.headBranch,
+    const remotes = yield* gitCore.execute({
+      operation: "GitManager.changeRequestRemotes",
+      cwd,
+      args: ["remote"],
     });
+    const remoteNames = parseRemoteNames(remotes.stdout);
+    const selectedRemote = baseRef.startsWith("refs/remotes/")
+      ? parseRemoteRefWithRemoteNames(baseRef.slice("refs/remotes/".length), remoteNames)
+      : null;
+    let remoteName = selectedRemote?.remoteName ?? (yield* gitCore.resolvePrimaryRemoteName(cwd));
+    if (
+      !selectedRemote &&
+      headContext.isCrossRepository &&
+      remoteName !== null &&
+      !(yield* targetsRemote(
+        cwd,
+        remoteName,
+        yield* resolveRemoteRepositoryContext(cwd, remoteName),
+      ))
+    ) {
+      for (const candidate of remoteNames) {
+        const repository = yield* resolveRemoteRepositoryContext(cwd, candidate);
+        if (yield* targetsRemote(cwd, candidate, repository)) {
+          remoteName = candidate;
+          break;
+        }
+      }
+    }
+    if (remoteName === null) {
+      return yield* new GitManagerError({
+        operation: "runPrStep",
+        cwd,
+        detail: "Cannot resolve the change request's remote.",
+      });
+    }
+    const refs = {
+      base: yield* fetchBranchCommit(cwd, remoteName, selectedRemote?.branchName ?? baseBranch),
+      head: yield* fetchBranchCommit(
+        cwd,
+        headContext.remoteName ?? remoteName,
+        headContext.headBranch,
+      ),
+    };
+    const generated = yield* content({ branch, provider, baseBranch, baseRef, headBranch: headContext.headBranch, refs });
     let body = generated.body;
     if (generated.creationRules) {
       let subjects: string[] = [];
       if (generated.creationRules.feature || generated.creationRules.bugfix) {
-        const baseRangeRef = yield* resolveBaseRangeRef(cwd, requestedBase ?? resolved.baseRef);
         const commits = yield* gitCore.execute({
           operation: "GitManager.mergeRequestCreation.commits",
           cwd,
-          args: ["log", "--no-merges", "--format=%s", "--end-of-options", `${baseRangeRef}..HEAD`],
+          args: [
+            "log",
+            "--no-merges",
+            "--format=%s",
+            "--end-of-options",
+            `${refs.base}..${refs.head}`,
+          ],
         });
         if (commits.stdoutTruncated)
           return yield* new GitManagerError({
@@ -4131,7 +4207,7 @@ export const make = Effect.gen(function* () {
       pushRemoteRef,
       undefined,
       false,
-      ({ provider, baseBranch, baseRef, headBranch, branch }) =>
+      ({ provider, baseBranch, headBranch, refs }) =>
         Effect.gen(function* () {
           const terms = sourceControlDefinitions.get(provider.kind).changeRequest;
           yield* emit({
@@ -4139,7 +4215,7 @@ export const make = Effect.gen(function* () {
             phase: "pr",
             label: `Generating ${terms.shortLabel} content...`,
           });
-          return yield* generatePrContent(settings, cwd, baseBranch, headBranch, threadId, baseRef, undefined, branch);
+          return yield* generatePrContent(settings, cwd, baseBranch, headBranch, refs);
         }),
       expectedBranch,
       stackParent,
@@ -6251,8 +6327,12 @@ export const make = Effect.gen(function* () {
       }
       // Other linked requests can belong to another branch or fork. Read their remote
       // commits without switching branches or moving any local branch refs.
-      let refs: { readonly base: string; readonly head: string } | undefined;
-      if (headContext === null || !matchesBranchHeadContext(existing, headContext)) {
+      let refs: { readonly base: string; readonly head: string };
+      if (
+        headContext === null ||
+        !matchesBranchHeadContext(existing, headContext) ||
+        existing.isCrossRepository === true
+      ) {
         const reference = sourceControlDefinitions.parseChangeRequestUrl(existing.url)?.link;
         const headRepository =
           existing.headRepositoryNameWithOwner ??
@@ -6268,25 +6348,33 @@ export const make = Effect.gen(function* () {
           function* (repository: string, branch: string) {
             const urls = yield* provider.getRepositoryCloneUrls({ cwd: input.cwd, repository });
             const originUrl = yield* gitCore.readConfigValue(input.cwd, "remote.origin.url");
-            yield* gitCore.execute({
-              operation: "generatePullRequestDescription.fetchCommit",
-              cwd: input.cwd,
-              args: [
-                "fetch",
-                "--quiet",
-                "--no-tags",
-                "--",
-                shouldPreferSshRemote(originUrl) ? urls.sshUrl : urls.url,
-                `refs/heads/${branch}`,
-              ],
-            });
-            return (yield* gitCore.resolveCommit({ cwd: input.cwd, revision: "FETCH_HEAD" }))
-              .commitSha;
+            return yield* fetchBranchCommit(
+              input.cwd,
+              shouldPreferSshRemote(originUrl) ? urls.sshUrl : urls.url,
+              branch,
+            );
           },
         );
         refs = {
           base: yield* fetchCommit(reference.repository, existing.baseRefName),
           head: yield* fetchCommit(headRepository, existing.headRefName),
+        };
+      } else {
+        const remoteName = yield* gitCore.resolvePrimaryRemoteName(input.cwd);
+        if (remoteName === null) {
+          return yield* new GitManagerError({
+            operation: "generatePullRequestDescription",
+            cwd: input.cwd,
+            detail: "Cannot resolve the change request's remote.",
+          });
+        }
+        refs = {
+          base: yield* fetchBranchCommit(input.cwd, remoteName, existing.baseRefName),
+          head: yield* fetchBranchCommit(
+            input.cwd,
+            headContext.remoteName ?? remoteName,
+            existing.headRefName,
+          ),
         };
       }
       const resolved = yield* projectSettingsFor(input).pipe(
@@ -6315,8 +6403,6 @@ export const make = Effect.gen(function* () {
         input.cwd,
         existing.baseRefName,
         existing.headRefName,
-        input.threadId,
-        undefined,
         refs,
       );
       return {
@@ -7007,7 +7093,6 @@ export const make = Effect.gen(function* () {
                     textGenerationSettings,
                     input.cwd,
                     layer.branch,
-                    input.threadId,
                     progress.emit,
                     undefined,
                     layer.branch,
