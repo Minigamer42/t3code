@@ -46,7 +46,6 @@ import {
   type VcsStatusRemoteResult,
   VcsStatusResult,
   ModelSelection,
-  type OrchestrationV2TurnItem,
   type ProjectId,
   SourceControlProviderError,
   type SourceControlWritingStyleSettings,
@@ -78,11 +77,6 @@ import { sourceControlDefinitions } from "../sourceControl/sourceControlDefiniti
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import { GitManagerError, GitPullRequestMaterializationError } from "@t3tools/contracts";
-import {
-  historicalMessage,
-  renderHistory,
-  selectHistory,
-} from "@t3tools/provider-core/server/handoffBudget";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { sanitizeCommitSubject } from "@t3tools/provider-core/server/textGenerationUtils";
 import {
@@ -94,7 +88,11 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import { extractBranchNameFromRemoteRef } from "./remoteRefs.ts";
+import {
+  extractBranchNameFromRemoteRef,
+  parseRemoteNames,
+  parseRemoteRefWithRemoteNames,
+} from "./remoteRefs.ts";
 import * as StackReviewDependencies from "./StackReviewDependencies.ts";
 import * as BranchStackWorkflow from "./BranchStackWorkflow.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
@@ -270,8 +268,6 @@ const SETTLED_PR_LOOKUP_RECHECK_INTERVAL = Duration.minutes(15);
 // Shared by every background caller (backfill, settlement, cleanup), so startup discovery
 // cannot fill the git and forge process slots that foreground work also needs.
 const BRANCH_PR_LOOKUP_CONCURRENCY = 4;
-const PR_THREAD_CONTEXT_BYTES = 16_000;
-const PR_THREAD_COMMAND_OUTPUT_CHARS = 2_000;
 const isSourceControlProviderError = Schema.is(SourceControlProviderError);
 const isGitManagerError = Schema.is(GitManagerError);
 
@@ -549,13 +545,6 @@ function toPullRequestInfo(summary: ChangeRequest): PullRequestInfo {
 function limitContext(value: string, maxChars: number): string {
   if (value.length <= maxChars) return value;
   return `${value.slice(0, maxChars)}\n\n[truncated]`;
-}
-
-// Preserve command evidence when selectHistory drops oversized items; test verdicts are at the tail.
-function limitCommandOutput(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
-  if (item.type !== "command_execution" || item.output === undefined) return item;
-  if (item.output.length <= PR_THREAD_COMMAND_OUTPUT_CHARS) return item;
-  return { ...item, output: `[truncated]\n${item.output.slice(-PR_THREAD_COMMAND_OUTPUT_CHARS)}` };
 }
 
 function shortenSha(sha: string | undefined): string | null {
@@ -962,31 +951,6 @@ export const make = Effect.gen(function* () {
       ));
     return { settings: resolveProjectSettings(settings, projectId).settings, projectId };
   });
-  const readThreadContext = Effect.fnUntraced(
-    function* (threadId: ThreadId | undefined) {
-      if (threadId === undefined) return undefined;
-      const { visibleTurnItems } = yield* threads.getThreadProjection(threadId);
-      const selected = selectHistory({
-        messages: visibleTurnItems.flatMap(
-          ({ item }) => historicalMessage(limitCommandOutput(item)) ?? [],
-        ),
-        coverage: "Digest of the thread that made this change, oldest first.",
-        budget: PR_THREAD_CONTEXT_BYTES,
-      });
-      return selected.messages.length === 0
-        ? undefined
-        : renderHistory(selected.messages, selected.context);
-    },
-    (effect, threadId) =>
-      effect.pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("GitManager.readThreadContext failed", {
-            threadId,
-            errorTag: error._tag,
-          }).pipe(Effect.as(undefined)),
-        ),
-      ),
-  );
   // Hands the base T3 recorded for a branch to the host, whose own tools may keep it elsewhere.
   // Best-effort: nothing T3 does reads it back from there.
   const shareBranchBase = Effect.fn("GitManager.shareBranchBase")(function* (
@@ -3004,9 +2968,7 @@ export const make = Effect.gen(function* () {
     cwd: string,
     baseBranch: string,
     headBranch: string,
-    threadId?: ThreadId,
-    baseRef?: string,
-    refs?: { readonly base: string; readonly head: string },
+    refs: { readonly base: string; readonly head: string },
   ) {
     const provider = yield* sourceControlProvider(cwd);
     const creationRules =
@@ -3023,8 +2985,8 @@ export const make = Effect.gen(function* () {
             ),
           )
         : null;
-    const baseRangeRef = refs?.base ?? (yield* resolveBaseRangeRef(cwd, baseRef ?? baseBranch));
-    const rangeContext = yield* gitCore.readRangeContext(cwd, baseRangeRef, refs?.head);
+    const baseRangeRef = refs.base;
+    const rangeContext = yield* gitCore.readRangeContext(cwd, baseRangeRef, refs.head);
     const stylePolicy = yield* resolveStylePolicy(cwd, settings);
     const repositoryChangeRequestInstructions = yield* readRepositoryInstructions(
       cwd,
@@ -3048,7 +3010,6 @@ export const make = Effect.gen(function* () {
           )
         : undefined;
 
-    const threadContext = yield* readThreadContext(threadId);
     const additionalContext = yield* readChangeRequestContext({ cwd, baseBranch, headBranch }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
@@ -3064,7 +3025,6 @@ export const make = Effect.gen(function* () {
       diffPatch: limitContext(rangeContext.diffPatch, 60_000),
       ...(changeRequestTemplate ? { changeRequestTemplate } : {}),
       ...(policy ? { policy } : {}),
-      ...(threadContext ? { threadContext } : {}),
       additionalContext,
       modelSelection: settings.modelSelection,
       projectId: settings.projectId,
@@ -3076,11 +3036,45 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  const fetchBranchCommit = Effect.fn("GitManager.fetchBranchCommit")(function* (
+    cwd: string,
+    remote: string,
+    branch: string,
+  ) {
+    // After-push hooks can fetch concurrently; keep each snapshot off FETCH_HEAD.
+    const ref = `refs/t3/change-request/${yield* randomUUIDv4(cwd)}`;
+    return yield* Effect.gen(function* () {
+      yield* gitCore.execute({
+        operation: "GitManager.fetchBranchCommit",
+        cwd,
+        args: [
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          "--no-write-fetch-head",
+          "--",
+          remote,
+          `refs/heads/${branch}:${ref}`,
+        ],
+      });
+      return (yield* gitCore.resolveCommit({ cwd, revision: ref })).commitSha;
+    }).pipe(
+      Effect.ensuring(
+        gitCore
+          .execute({
+            operation: "GitManager.fetchBranchCommit.cleanup",
+            cwd,
+            args: ["update-ref", "-d", ref],
+          })
+          .pipe(Effect.ignore),
+      ),
+    );
+  });
+
   const runPrStep = Effect.fn("runPrStep")(function* (
     settings: SourceControlTextGenerationSettings,
     cwd: string,
     fallbackBranch: string | null,
-    threadId: ThreadId | undefined,
     emit: GitActionProgressEmitter,
     pushRemoteRef?: { readonly remoteName: string; readonly upstreamRef: string },
     stackParent?: string,
@@ -3127,13 +3121,51 @@ export const make = Effect.gen(function* () {
     if (onCreate) yield* onCreate();
 
     const { baseBranch, baseRef } = stackParent
-      ? {
-          baseBranch: stackParent,
-          baseRef: (yield* gitCore.resolveBranchName(cwd, `refs/heads/${stackParent}`))
-            ? `refs/heads/${stackParent}`
-            : yield* resolveBaseRangeRef(cwd, stackParent),
-        }
+      ? { baseBranch: stackParent, baseRef: stackParent }
       : yield* resolvePrBase(cwd, branch, details.upstreamRef, headContext);
+    const remotes = yield* gitCore.execute({
+      operation: "GitManager.changeRequestRemotes",
+      cwd,
+      args: ["remote"],
+    });
+    const remoteNames = parseRemoteNames(remotes.stdout);
+    const selectedRemote = baseRef.startsWith("refs/remotes/")
+      ? parseRemoteRefWithRemoteNames(baseRef.slice("refs/remotes/".length), remoteNames)
+      : null;
+    let remoteName = selectedRemote?.remoteName ?? (yield* gitCore.resolvePrimaryRemoteName(cwd));
+    if (
+      !selectedRemote &&
+      headContext.isCrossRepository &&
+      remoteName !== null &&
+      !(yield* targetsRemote(
+        cwd,
+        remoteName,
+        yield* resolveRemoteRepositoryContext(cwd, remoteName),
+      ))
+    ) {
+      for (const candidate of remoteNames) {
+        const repository = yield* resolveRemoteRepositoryContext(cwd, candidate);
+        if (yield* targetsRemote(cwd, candidate, repository)) {
+          remoteName = candidate;
+          break;
+        }
+      }
+    }
+    if (remoteName === null) {
+      return yield* new GitManagerError({
+        operation: "runPrStep",
+        cwd,
+        detail: "Cannot resolve the change request's remote.",
+      });
+    }
+    const refs = {
+      base: yield* fetchBranchCommit(cwd, remoteName, selectedRemote?.branchName ?? baseBranch),
+      head: yield* fetchBranchCommit(
+        cwd,
+        headContext.remoteName ?? remoteName,
+        headContext.headBranch,
+      ),
+    };
     yield* emit({
       kind: "phase_started",
       phase: "pr",
@@ -3144,19 +3176,23 @@ export const make = Effect.gen(function* () {
       cwd,
       baseBranch,
       headContext.headBranch,
-      threadId,
-      baseRef,
+      refs,
     );
 
     let body = generated.body;
     if (generated.creationRules) {
       let subjects: string[] = [];
       if (generated.creationRules.feature || generated.creationRules.bugfix) {
-        const baseRangeRef = yield* resolveBaseRangeRef(cwd, baseRef ?? baseBranch);
         const commits = yield* gitCore.execute({
           operation: "GitManager.mergeRequestCreation.commits",
           cwd,
-          args: ["log", "--no-merges", "--format=%s", "--end-of-options", `${baseRangeRef}..HEAD`],
+          args: [
+            "log",
+            "--no-merges",
+            "--format=%s",
+            "--end-of-options",
+            `${refs.base}..${refs.head}`,
+          ],
         });
         if (commits.stdoutTruncated)
           return yield* new GitManagerError({
@@ -4686,8 +4722,12 @@ export const make = Effect.gen(function* () {
       }
       // Other linked requests can belong to another branch or fork. Read their remote
       // commits without switching branches or moving any local branch refs.
-      let refs: { readonly base: string; readonly head: string } | undefined;
-      if (headContext === null || !matchesBranchHeadContext(existing, headContext)) {
+      let refs: { readonly base: string; readonly head: string };
+      if (
+        headContext === null ||
+        !matchesBranchHeadContext(existing, headContext) ||
+        existing.isCrossRepository === true
+      ) {
         const reference = sourceControlDefinitions.parseChangeRequestUrl(existing.url)?.link;
         const headRepository =
           existing.headRepositoryNameWithOwner ??
@@ -4703,25 +4743,33 @@ export const make = Effect.gen(function* () {
           function* (repository: string, branch: string) {
             const urls = yield* provider.getRepositoryCloneUrls({ cwd: input.cwd, repository });
             const originUrl = yield* gitCore.readConfigValue(input.cwd, "remote.origin.url");
-            yield* gitCore.execute({
-              operation: "generatePullRequestDescription.fetchCommit",
-              cwd: input.cwd,
-              args: [
-                "fetch",
-                "--quiet",
-                "--no-tags",
-                "--",
-                shouldPreferSshRemote(originUrl) ? urls.sshUrl : urls.url,
-                `refs/heads/${branch}`,
-              ],
-            });
-            return (yield* gitCore.resolveCommit({ cwd: input.cwd, revision: "FETCH_HEAD" }))
-              .commitSha;
+            return yield* fetchBranchCommit(
+              input.cwd,
+              shouldPreferSshRemote(originUrl) ? urls.sshUrl : urls.url,
+              branch,
+            );
           },
         );
         refs = {
           base: yield* fetchCommit(reference.repository, existing.baseRefName),
           head: yield* fetchCommit(headRepository, existing.headRefName),
+        };
+      } else {
+        const remoteName = yield* gitCore.resolvePrimaryRemoteName(input.cwd);
+        if (remoteName === null) {
+          return yield* new GitManagerError({
+            operation: "generatePullRequestDescription",
+            cwd: input.cwd,
+            detail: "Cannot resolve the change request's remote.",
+          });
+        }
+        refs = {
+          base: yield* fetchBranchCommit(input.cwd, remoteName, existing.baseRefName),
+          head: yield* fetchBranchCommit(
+            input.cwd,
+            headContext.remoteName ?? remoteName,
+            existing.headRefName,
+          ),
         };
       }
       const resolved = yield* projectSettingsFor(input).pipe(
@@ -4750,8 +4798,6 @@ export const make = Effect.gen(function* () {
         input.cwd,
         existing.baseRefName,
         existing.headRefName,
-        input.threadId,
-        undefined,
         refs,
       );
       return {
@@ -5419,7 +5465,6 @@ export const make = Effect.gen(function* () {
                     textGenerationSettings,
                     input.cwd,
                     layer.branch,
-                    input.threadId,
                     progress.emit,
                     undefined,
                     layer.parent,
@@ -5534,7 +5579,6 @@ export const make = Effect.gen(function* () {
                         textGenerationSettings,
                         input.cwd,
                         currentBranch,
-                        input.threadId,
                         progress.emit,
                         "pushRemote" in push &&
                           typeof push.pushRemote === "string" &&

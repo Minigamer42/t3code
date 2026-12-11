@@ -1357,6 +1357,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["checkout", "-b", "feature/after-push-hook"]);
       const remoteDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+      yield* runGit(repoDir, ["push", "origin", "main"]);
       const prStarted = yield* Deferred.make<void>();
       const realProcess = yield* VcsProcess.VcsProcess;
       const hookFinishedMarker = NodePath.join(remoteDir, "hook-finished");
@@ -5165,7 +5166,15 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       NodeFS.writeFileSync(NodePath.join(repoDir, "a.txt"), "file a\n");
       NodeFS.writeFileSync(NodePath.join(repoDir, "b.txt"), "file b\n");
 
-      const { manager } = yield* makeManager();
+      let generated: TextGeneration.CommitMessageGenerationInput | undefined;
+      const { manager } = yield* makeManager({
+        textGeneration: {
+          generateCommitMessage: (input) => {
+            generated = input;
+            return Effect.succeed({ subject: "Add file a", body: "" });
+          },
+        },
+      });
       const result = yield* runStackedAction(manager, {
         cwd: repoDir,
         action: "commit",
@@ -5174,6 +5183,9 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       });
 
       expect(result.commit.status).toBe("created");
+      expect(generated?.stagedPatch).toContain("+file a");
+      expect(generated?.stagedPatch).not.toContain("file b");
+      expect(generated?.stagedSummary).not.toContain("b.txt");
 
       const statusStdout = yield* runGit(repoDir, ["status", "--porcelain"]).pipe(
         Effect.map((r) => r.stdout),
@@ -6234,6 +6246,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         yield* runGit(repoDir, ["checkout", "-b", "feature/no-upstream-pr"]);
         const remoteDir = yield* createBareRemote();
         yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+        yield* runGit(repoDir, ["push", "origin", "main"]);
         NodeFS.writeFileSync(NodePath.join(repoDir, "feature.txt"), "feature\n");
 
         const { manager, providerCalls } = yield* makeManager({
@@ -6581,6 +6594,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["checkout", "-b", "feature/lookup-after-create"]);
       const remoteDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+      yield* runGit(repoDir, ["push", "origin", "main"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "lookup.txt"), "lookup\n");
       yield* runGit(repoDir, ["add", "lookup.txt"]);
       yield* runGit(repoDir, ["commit", "-m", "Lookup after create"]);
@@ -6795,7 +6809,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
-  it.effect("create_pr sends bounded checks to the model and omits rolled-back runs", () =>
+  it.effect("create_pr uses the change and writing policy without unrelated thread history", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("t3code-git-manager-");
       yield* initRepo(repoDir);
@@ -6810,6 +6824,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["commit", "-m", "Thread context"]);
       const remoteDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+      yield* runGit(repoDir, ["push", "origin", "main"]);
       const threadId = ThreadId.make("thread:pr-thread-context");
       const providerInstanceId = ProviderInstanceId.make("codex");
       const createdAt = DateTime.makeUnsafe("2026-09-27T00:00:00.000Z");
@@ -6973,14 +6988,15 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         changeRequestInstructions:
           "Lead with user impact.\n\nInclude a rollout section when relevant.",
       });
-      expect(generatedPrompt).toContain("Command: vp test run\nExit code: 0");
-      expect(generatedPrompt).toContain("Tests 12 passed");
-      expect(generatedPrompt).toContain("Make the PR writer see the thread");
-      expect(generatedPrompt).toContain("Command: vp lint\nExit code: 1");
-      expect(generatedPrompt).toContain("2 lint errors");
+      expect(generatedPrompt).not.toContain("Command: vp test run\nExit code: 0");
+      expect(generatedPrompt).not.toContain("Tests 12 passed");
+      expect(generatedPrompt).not.toContain("Make the PR writer see the thread");
+      expect(generatedPrompt).not.toContain("Command: vp lint\nExit code: 1");
+      expect(generatedPrompt).not.toContain("2 lint errors");
       expect(generatedPrompt).not.toContain("vp run abandoned");
       expect(generatedPrompt).not.toContain("abandoned output");
-      expect(Buffer.byteLength(generatedThreadContext ?? "")).toBeLessThanOrEqual(16_000);
+      expect(generatedThreadContext).toBeUndefined();
+      expect(generatedPrompt).toContain("+context");
     }),
   );
 
@@ -7133,7 +7149,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
   );
 
   it.effect.each([undefined, "42"])(
-    "regenerates from local branch commits against the existing PR target (reference: %s)",
+    "regenerates from published branch commits against the existing PR target (reference: %s)",
     (reference) =>
       Effect.gen(function* () {
         const cwd = yield* makeTempDir("t3code-regenerate-pr-");
@@ -7232,8 +7248,10 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
           "Explain the migration risk.",
         );
         expect(generated?.baseBranch).toBe("release");
-        expect(generated?.commitSummary).toContain("Updated feature");
-        expect(generated?.diffPatch).toContain("+current branch state");
+        expect(generated?.commitSummary).toContain("Original feature");
+        expect(generated?.commitSummary).not.toContain("Updated feature");
+        expect(generated?.diffPatch).toContain("+original");
+        expect(generated?.diffPatch).not.toContain("current branch state");
         expect(generated?.diffPatch).not.toContain("release only");
         expect(generated?.diffPatch).not.toContain("+uncommitted");
         expect(generated?.changeRequestTemplate).toBe("## Summary\n\n## Testing");
@@ -7442,6 +7460,7 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
     { name: "nearest open review", second: "open", first: "open", base: "stack/second" },
     { name: "older open review", second: "closed", first: "open", base: "stack/second" },
     { name: "merged reviews", second: "merged", first: "merged", base: "main" },
+    { name: "stale local base", second: "merged", first: "merged", base: "main", managed: true },
     { name: "no reviews", second: null, first: null, base: "stack/second" },
     {
       name: "explicit target",
@@ -7456,9 +7475,8 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
       if (scenario.explicit) {
         yield* runGit(cwd, ["config", "branch.stack/feature.gh-merge-base", "main"]);
       }
-      if (scenario.name === "merged reviews") {
-        yield* runGit(cwd, ["branch", "-f", "main", "stack/second"]);
-        yield* runGit(cwd, ["push", "origin", "main"]);
+      if (scenario.name === "merged reviews" || scenario.name === "stale local base") {
+        yield* runGit(cwd, ["push", "origin", "stack/second:main"]);
       }
       const prListByHeadSelector: Record<string, ReadonlyArray<FakeChangeRequest>> = {};
       for (const [head, state] of [
@@ -7489,6 +7507,15 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
         },
       });
 
+      if ("managed" in scenario) {
+        yield* runGit(cwd, ["update-ref", "refs/remotes/origin/main", "main"]);
+        yield* manager.manageStack({
+          cwd,
+          action: "adopt",
+          base: "main",
+          branches: ["stack/feature"],
+        });
+      }
       const result = yield* runStackedAction(manager, { cwd, action: "create_pr" });
 
       expect(result.pr).toMatchObject({ status: "created", baseBranch: scenario.base });
@@ -7496,7 +7523,11 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
       expect(generated?.commitSummary).toContain("Add feature");
       expect(generated?.commitSummary).toContain("Test feature");
       expect(generated?.diffPatch).toContain("+feature");
-      if (scenario.base === "stack/second") {
+      if (
+        scenario.base === "stack/second" ||
+        scenario.name === "merged reviews" ||
+        scenario.name === "stale local base"
+      ) {
         expect(generated?.commitSummary.trim().split("\n")).toHaveLength(2);
         expect(generated?.diffSummary).not.toContain("first.txt");
         expect(generated?.diffPatch).not.toContain("second.txt");
@@ -8391,6 +8422,7 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
         yield* runGit(repoDir, ["checkout", "-b", "feature/no-fork-match"]);
         const remoteDir = yield* createBareRemote();
         yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+        yield* runGit(repoDir, ["push", "origin", "main"]);
         NodeFS.writeFileSync(NodePath.join(repoDir, "changes.txt"), "change\n");
         yield* runGit(repoDir, ["add", "changes.txt"]);
         yield* runGit(repoDir, ["commit", "-m", "Feature commit"]);
@@ -8459,6 +8491,7 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
         const repoDir = yield* makeTempDir("t3code-git-manager-");
         yield* initRepo(repoDir);
         const forkDir = yield* createBareRemote();
+        const targetDir = yield* createBareRemote();
         yield* runGit(repoDir, ["remote", "add", "fork-seed", forkDir]);
         // A lone remote would be treated as the base repository.
         yield* runGit(repoDir, [
@@ -8467,6 +8500,13 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
           "origin",
           `git@${kind}.com:pingdotgg/codething-mvp.git`,
         ]);
+        yield* configureVisibleRemoteUrlWithLocalRewrite(
+          repoDir,
+          "origin",
+          `git@${kind}.com:pingdotgg/codething-mvp.git`,
+          targetDir,
+        );
+        yield* runGit(repoDir, ["push", "origin", "main"]);
         yield* runGit(repoDir, ["checkout", "-b", "statemachine"]);
         NodeFS.writeFileSync(NodePath.join(repoDir, "changes.txt"), "change\n");
         yield* runGit(repoDir, ["add", "changes.txt"]);
@@ -8546,6 +8586,14 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
         "upstream",
         "git@github.com:pingdotgg/codething-mvp.git",
       ]);
+      const targetDir = yield* createBareRemote();
+      yield* configureVisibleRemoteUrlWithLocalRewrite(
+        repoDir,
+        "upstream",
+        "git@github.com:pingdotgg/codething-mvp.git",
+        targetDir,
+      );
+      yield* runGit(repoDir, ["push", "upstream", "main"]);
       yield* runGit(repoDir, ["config", "remote.upstream.gh-resolved", "base"]);
       yield* runGit(repoDir, ["checkout", "-b", "feature/fork-only"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "fork-only.txt"), "fork only\n");
@@ -8653,6 +8701,7 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
         const originDir = yield* createBareRemote();
         const forkDir = yield* createBareRemote();
         yield* runGit(repoDir, ["remote", "add", "origin", originDir]);
+        yield* runGit(repoDir, ["push", "origin", "main"]);
         yield* runGit(repoDir, ["remote", "add", "fork", forkDir]);
         yield* runGit(repoDir, ["checkout", "-b", "topic"]);
         NodeFS.writeFileSync(NodePath.join(repoDir, "changes.txt"), "change\n");
@@ -10407,6 +10456,7 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
       yield* runGit(repoDir, ["checkout", "-b", "feature/pr-only-follow-up"]);
       const remoteDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+      yield* runGit(repoDir, ["push", "origin", "main"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "pr-only.txt"), "pr only\n");
       yield* runGit(repoDir, ["add", "pr-only.txt"]);
       yield* runGit(repoDir, ["commit", "-m", "PR only branch"]);

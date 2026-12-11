@@ -178,8 +178,8 @@ make your first commit before pushing.
 ## Create a pull request
 
 Use a thread's Git actions to commit, push, and create a pull request. T3 Code can generate commit
-messages, review titles, and descriptions from your changes. Descriptions also draw on the work in
-the thread, including the checks it ran.
+messages, review titles, and descriptions from your changes. Descriptions use the published source
+and target branches, so push your commits before regenerating a description.
 
 For stacked branches, T3 Code looks for the nearest published ancestor branch with an open
 review. It targets that branch and generates the title and description from only the changes
