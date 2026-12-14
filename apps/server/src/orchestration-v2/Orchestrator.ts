@@ -818,6 +818,7 @@ function metadataUpdateContinuation(
         dispatchMode: { type: "queue_after_active" },
         createdBy: "agent",
         creationSource: "mcp",
+        senderThreadId: command.threadId,
       };
 }
 
@@ -7718,7 +7719,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.createdBy === "agent" &&
         command.creationSource === "provider" &&
         !(yield* stopReachedRun(command, command.threadId, activeRun.id));
-      let steerFollowUpQueuePosition: number | undefined;
+      let insertQueuePosition =
+        command.createdBy === "agent" && command.senderThreadId === command.threadId
+          ? 1
+          : undefined;
       if (
         command.steerFollowUpOfRunId !== undefined &&
         command.steerFollowUpAfterRunOrdinal !== undefined
@@ -7734,7 +7738,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             item.type === "user_message" && item.ordinal < steerOrdinal ? [item.messageId] : [],
           ),
         );
-        steerFollowUpQueuePosition =
+        insertQueuePosition =
           Math.max(
             0,
             ...projection.runs
@@ -7769,7 +7773,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         queuePosition:
           queuedRunStop !== undefined
             ? 1
-            : (steerFollowUpQueuePosition ??
+            : (insertQueuePosition ??
               Math.max(
                 0,
                 ...projection.runs
@@ -7869,11 +7873,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: run,
       });
-      if (steerFollowUpQueuePosition !== undefined) {
+      if (insertQueuePosition !== undefined) {
         for (const queued of projection.runs) {
           if (
             queued.status !== "queued" ||
-            (queued.queuePosition ?? queued.ordinal) < steerFollowUpQueuePosition
+            (queued.queuePosition ?? queued.ordinal) < insertQueuePosition
           )
             continue;
           yield* emitEvent({

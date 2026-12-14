@@ -545,6 +545,19 @@ it.live.each(["pooled", "exclusive"] as const)(
             Stream.runDrain,
             Effect.forkScoped,
           );
+        for (const ordinal of [1, 2]) {
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make(`command:workspace-handoff:manual:${ordinal}`),
+            threadId,
+            messageId: MessageId.make(`message:workspace-handoff:manual:${ordinal}`),
+            text: `Manual follow-up ${ordinal}`,
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+          });
+        }
         // What t3_worktree_handoff dispatches while the calling turn is still running.
         const bound = yield* orchestrator.dispatch({
           type: "thread.metadata.update",
@@ -564,9 +577,26 @@ it.live.each(["pooled", "exclusive"] as const)(
           ),
           ["queued"],
         );
+        const queued = yield* orchestrator.getThreadProjection(threadId);
+        assert.deepEqual(
+          queued.runs
+            .filter((run) => run.status === "queued")
+            .toSorted((left, right) => left.queuePosition! - right.queuePosition!)
+            .map((run) => run.userMessageId),
+          [
+            "message:workspace-handoff:continuation",
+            "message:workspace-handoff:manual:1",
+            "message:workspace-handoff:manual:2",
+          ],
+        );
         yield* Fiber.join(settled);
         yield* worker.drain();
-        return yield* orchestrator.getThreadProjection(threadId);
+        const resumed = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(
+          resumed.runs.find((run) => run.status === "running")?.userMessageId,
+          "message:workspace-handoff:continuation",
+        );
+        return resumed;
       }).pipe(
         Effect.provide(
           ProviderReplayHarness.layerWithRegistry(
