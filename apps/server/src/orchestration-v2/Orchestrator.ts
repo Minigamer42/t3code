@@ -10796,7 +10796,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         queuePosition:
           promotedRun?.queuePosition ??
           (command.steerFollowUpAfterRunOrdinal === undefined
-            ? lastQueuePosition(ordinal)
+            ? command.createdBy === "agent" && command.senderThreadId === command.threadId
+              ? Math.min(lastQueuePosition(ordinal), ...projection.runs.filter((candidate) => candidate.status === "queued").map((candidate) => candidate.queuePosition ?? lastQueuePosition(candidate.ordinal))) - 1
+              : lastQueuePosition(ordinal)
             : steerQueuePosition(command.steerFollowUpAfterRunOrdinal, existingItem?.ordinal ?? 0)),
         requestedAt: promotedRun?.requestedAt ?? now,
         startedAt: null,
