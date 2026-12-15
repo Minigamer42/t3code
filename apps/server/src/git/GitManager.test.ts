@@ -7932,29 +7932,14 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
       }),
   );
 
-  it.effect.each(["include", "keep", "ahead", "wrong-target"] as const)(
+  it.effect.each(["include", "keep", "ahead"] as const)(
     "Update stack deletes a squash-merged branch only with the latest base: %s",
     (mode) =>
       Effect.gen(function* () {
         const cwd = yield* createStackedBranches();
         const branches = ["stack/first", "stack/second", "stack/feature"];
-        const mergedHead = (yield* runGit(cwd, ["rev-parse", branches[0]!])).stdout.trim();
         const { manager, providerCalls } = yield* makeManager({
-          providerScenario: {
-            prListByHeadSelector: {
-              "stack/first": [
-                {
-                  number: 1,
-                  title: "Merged",
-                  url: "https://github.com/example/repo/pull/1",
-                  headRefName: "stack/first",
-                  baseRefName: mode === "wrong-target" ? "another" : "main",
-                  state: "merged",
-                  headSha: mergedHead,
-                },
-              ],
-            },
-          },
+          providerScenario: { failWith: "The review host must not be contacted" },
         });
         yield* manager.manageStack({ cwd, action: "adopt", base: "main", branches });
         yield* runGit(cwd, ["checkout", "main"]);
@@ -7973,6 +7958,7 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
           cwd,
           action: "update",
           includeLatestBase: mode !== "keep",
+          branches: branches.slice(1),
         });
         const refs = (yield* runGit(cwd, [
           "for-each-ref",
@@ -7983,7 +7969,7 @@ console.log(JSON.stringify([\`daten/sql/\${branch}.sql\`, \`notes/\${process.env
         expect(result.layers.map((layer) => layer.branch)).toEqual(
           mode === "include" ? branches.slice(1) : branches,
         );
-        if (mode === "keep") expect(providerCalls).toEqual([]);
+        expect(providerCalls).toEqual([]);
         if (mode === "ahead")
           expect((yield* runGit(cwd, ["show", "stack/first:unmerged.txt"])).stdout.trim()).toBe(
             "keep",
