@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { memo, type MouseEvent, useContext, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -1172,10 +1173,13 @@ export default function DiffPanel({
     ) {
       return;
     }
+    if (fileTreeOpen) { setFileTreeOpen(false); return; }
     if (revealDiffFile(selectedFilePath, rememberExternalReveal)) {
       queuedExternalRevealRef.current = scopedExternalRevealKey;
     }
   }, [
+    fileTreeOpen,
+    setFileTreeOpen,
     codeViewReveal,
     collapseScopeKey,
     externalRevealKey,
@@ -2006,14 +2010,14 @@ export default function DiffPanel({
           <SharedTooltipTrigger
             render={
               <Toggle
-                aria-label={fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
+                aria-label={fileTreeOpen ? gt`Show diffs` : gt`Show file tree`}
                 variant="ghost"
                 size="sm"
                 pressed={fileTreeOpen}
                 onPressedChange={(pressed) => setFileTreeOpen(Boolean(pressed))}
               />
             }
-            label={fileTreeOpen ? gt`Hide file tree` : gt`Show file tree`}
+            label={fileTreeOpen ? gt`Show diffs` : gt`Show file tree`}
           >
             <FolderTreeIcon className="size-3.5" />
           </SharedTooltipTrigger>
@@ -2128,7 +2132,7 @@ export default function DiffPanel({
             ) : lazySource || renderablePatch?.kind === "files" ? (
               <div className="flex min-h-0 flex-1 overflow-hidden">
                 <div
-                  className="min-h-0 min-w-0 flex-1"
+                  className={cn("min-h-0 min-w-0 flex-1", fileTreeOpen && "hidden")}
                   aria-keyshortcuts="Space Shift+Space"
                   onWheelCapture={cancelCodeViewReveal}
                   onTouchStartCapture={cancelCodeViewReveal}
@@ -2239,12 +2243,7 @@ export default function DiffPanel({
                   />
                 </div>
                 {fileTreeOpen ? (
-                  <FileExplorerPane
-                    resizable
-                    storageKey="t3code:diff-file-tree-width"
-                    defaultWidthFraction={0.4}
-                    resizeLabel={gt`Resize Changes files`}
-                  >
+                  <FileExplorerPane resizable={false}>
                     <DiffFileTree
                       ariaLabel={gt`${{ section: reviewSectionTitle }} files`}
                       entries={fileTreeEntries}
@@ -2253,6 +2252,7 @@ export default function DiffPanel({
                       selectedPath={selectedFilePath}
                       revealRequestId={selectedFileRevealRequestId}
                       onSelectFile={(filePath) => {
+                        flushSync(() => setFileTreeOpen(false));
                         revealDiffFile(filePath, rememberExternalReveal);
                       }}
                     />
