@@ -211,11 +211,34 @@ const canRetryFullFsync = (stderr: string) =>
   /fsync error on [^\r\n]+: operation not supported\r?$/im.test(stderr) ||
   /cannot update ref [^\r\n]+: couldn't write '[^\r\n]+\.lock'\r?$/im.test(stderr);
 
+const isRemoteGitCommand = (args: readonly string[]) => {
+  const valueOptions = new Set([
+    "-c",
+    "-C",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--config-env",
+  ]);
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    if (valueOptions.has(arg)) {
+      index++;
+      continue;
+    }
+    if (arg.startsWith("-")) continue;
+    return ["fetch", "pull", "push", "ls-remote", "clone", "submodule"].includes(arg);
+  }
+  return false;
+};
+
 export const make = Effect.gen(function* () {
   const processRunner = yield* ProcessRunner.ProcessRunner;
   const hostPlatform = yield* HostProcess.Platform;
   const vcsProcesses = yield* Semaphore.make(VCS_PROCESS_CONCURRENCY);
   const nonGitProcesses = yield* Semaphore.make(NON_GIT_PROCESS_CONCURRENCY);
+  const remoteGitProcesses = yield* Semaphore.make(NON_GIT_PROCESS_CONCURRENCY);
+  const backgroundRemoteGitProcesses = yield* Semaphore.make(NON_GIT_PROCESS_CONCURRENCY / 2);
   const backgroundGitProcesses = yield* Semaphore.make(VCS_PROCESS_CONCURRENCY / 2);
   // Polling must leave forge capacity for a user action even with a full refresh backlog.
   const backgroundProcesses = yield* Semaphore.make(NON_GIT_PROCESS_CONCURRENCY / 2);
@@ -388,7 +411,10 @@ export const make = Effect.gen(function* () {
   });
 
   const run = Effect.fn("VcsProcess.run")(function* (input: VcsProcessInput) {
-    const bounded = vcsProcesses.withPermits(1)(runUnbounded(input));
+    const remoteGit = input.command === "git" && isRemoteGitCommand(input.args);
+    const pool =
+      input.command !== "git" ? nonGitProcesses : remoteGit ? remoteGitProcesses : vcsProcesses;
+    const bounded = pool.withPermits(1)(runUnbounded(input));
     const execution =
       input.command === "git" &&
       input.operation === CHECKPOINT_CAPTURE_OPERATION &&
@@ -407,14 +433,17 @@ export const make = Effect.gen(function* () {
             }),
           )
         : bounded;
-    const shared = input.command === "git" ? execution : nonGitProcesses.withPermits(1)(execution);
-    const keyed = input.concurrency === undefined ? shared : keyedPermit(input.concurrency)(shared);
+    const keyed =
+      input.concurrency === undefined ? execution : keyedPermit(input.concurrency)(execution);
     const foreground = (yield* SourceControlRateLimit.Interactive) || !(yield* BackgroundWork);
     return yield* foreground
       ? keyed
-      : (input.command === "git" ? backgroundGitProcesses : backgroundProcesses).withPermits(1)(
-          keyed,
-        );
+      : (input.command !== "git"
+          ? backgroundProcesses
+          : remoteGit
+            ? backgroundRemoteGitProcesses
+            : backgroundGitProcesses
+        ).withPermits(1)(keyed);
   });
 
   return VcsProcess.of({ run });

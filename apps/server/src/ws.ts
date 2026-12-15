@@ -1909,9 +1909,9 @@ export const layerWsRpc = (
         };
       });
 
-      const refreshGitStatus = (cwd: string) =>
+      const refreshGitStatus = (cwd: string, localOnly = true) =>
         vcsStatusBroadcaster
-          .refreshStatus(cwd)
+          .refreshStatus(cwd, { localOnly })
           .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach, Effect.asVoid);
 
       const getOrchestrationV2ArchivedShellSnapshot = Effect.gen(function* () {
@@ -3155,7 +3155,10 @@ export const layerWsRpc = (
             Effect.matchCauseEffect({
               onFailure: (cause) => Effect.failCause(cause),
               onSuccess: (result) =>
-                refreshGitStatus(input.cwd).pipe(Effect.ignore({ log: true }), Effect.as(result)),
+                refreshGitStatus(input.cwd, false).pipe(
+                  Effect.ignore({ log: true }),
+                  Effect.as(result),
+                ),
             }),
           ),
         [WS_METHODS.gitRunStackedAction]: (input) =>
@@ -3206,7 +3209,7 @@ export const layerWsRpc = (
                           ),
                         ),
                       ),
-                      Effect.andThen(refreshGitStatus(input.cwd)),
+                      Effect.andThen(refreshGitStatus(input.cwd, result.push.status !== "pushed")),
                       Effect.andThen(Queue.end(queue).pipe(Effect.asVoid)),
                     ),
                 }),
@@ -3237,14 +3240,6 @@ export const layerWsRpc = (
                     Effect.provideService(ProjectStore.ProjectStoreV2, projectStore),
                   ),
             ),
-            Effect.tap(() =>
-              input.action !== "untrack" && input.action !== "abort" && input.action !== "update"
-                ? refreshPushedPullRequests(
-                    { cwd: input.cwd },
-                    { push: { status: "pushed" } },
-                  ).pipe(Effect.forkDetach, Effect.asVoid)
-                : Effect.void,
-            ),
             Effect.ensuring(refreshGitStatus(input.cwd)),
           ),
         [WS_METHODS.gitListRewriteableCommits]: (input) =>
@@ -3252,7 +3247,7 @@ export const layerWsRpc = (
         [WS_METHODS.gitRegeneratePullRequestDescription]: (input) =>
           gitWorkflow
             .regeneratePullRequestDescription(input)
-            .pipe(Effect.tap(() => refreshGitStatus(input.cwd))),
+            .pipe(Effect.tap(() => refreshGitStatus(input.cwd, false))),
         [WS_METHODS.gitRewriteCommitMessages]: (input) =>
           gitWorkflow
             .rewriteCommitMessages(input)
