@@ -7,6 +7,7 @@ export function SidebarThreadGroupHeader(props: {
   id: string | null;
   name: string;
   count?: number;
+  className?: string;
   expanded?: boolean;
   onToggle?: () => void;
 }) {
@@ -15,7 +16,11 @@ export function SidebarThreadGroupHeader(props: {
     <li
       ref={setNodeRef}
       data-thread-selection-safe
-      className={cn("list-none rounded-md", isOver && "bg-primary/10 ring-1 ring-primary/40")}
+      className={cn(
+        "list-none rounded-md",
+        isOver && "bg-primary/10 ring-1 ring-primary/40",
+        props.className,
+      )}
     >
       {props.onToggle ? (
         <CollapsibleSectionHeader

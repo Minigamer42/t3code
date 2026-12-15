@@ -2035,6 +2035,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
   const groupedThreadKeys = new Set(threadGroups.flatMap((group) => group.threadKeys));
+  const firstBottomCustomGroup = customGroups.find(
+    (group) => !group.aboveActive && (group.threads.length > 0 || dragState !== null),
+  );
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
     const rowsOf = (
@@ -3768,6 +3771,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 id={group.id}
                                 name={group.name}
                                 count={group.threads.length}
+                                className={cn(group.id === firstBottomCustomGroup?.id && "mt-auto")}
                                 expanded={!collapsedGroups.includes(group.id)}
                                 onToggle={() => toggleCustomGroup(group.id)}
                               />,
@@ -3828,7 +3832,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               <SidebarSectionHeader
                                 key="working-shelf-header"
                                 marker="working-header"
-                                className="mt-auto"
+                                className={cn(firstBottomCustomGroup === undefined && "mt-auto")}
                                 label="Working"
                                 count={workingThreads.length}
                                 toggle={{
@@ -3843,7 +3847,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               <SidebarSectionHeader
                                 key="watching-shelf-header"
                                 marker="watching-header"
-                                className={cn(workingThreads.length === 0 && "mt-auto")}
+                                className={cn(
+                                  firstBottomCustomGroup === undefined &&
+                                    workingThreads.length === 0 &&
+                                    "mt-auto",
+                                )}
                                 label="Watching"
                                 count={watchingThreads.length}
                                 toggle={{
@@ -3859,7 +3867,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 key="snoozed-shelf-header"
                                 marker="snoozed-header"
                                 className={cn(
-                                  workingThreads.length + watchingThreads.length === 0 && "mt-auto",
+                                  firstBottomCustomGroup === undefined &&
+                                    workingThreads.length + watchingThreads.length === 0 &&
+                                    "mt-auto",
                                 )}
                                 label="Snoozed"
                                 count={snoozedThreads.length}
@@ -3876,10 +3886,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 key="settled-shelf-header"
                                 marker="settled-header"
                                 className={cn(
-                                  workingThreads.length +
-                                    watchingThreads.length +
-                                    snoozedThreads.length ===
-                                    0 && "mt-auto",
+                                  firstBottomCustomGroup === undefined &&
+                                    workingThreads.length +
+                                      watchingThreads.length +
+                                      snoozedThreads.length ===
+                                      0 &&
+                                    "mt-auto",
                                 )}
                                 label="Settled"
                                 count={settledCount}
