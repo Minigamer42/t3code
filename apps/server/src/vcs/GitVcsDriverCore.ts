@@ -6314,7 +6314,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const statusDetails: GitVcsDriver.GitVcsDriver["Service"]["statusDetails"] = Effect.fn(
     "statusDetails",
   )(function* (cwd, options) {
-    yield* refreshStatusUpstream(cwd);
     return yield* readStatusDetailsLocal(cwd, options);
   });
 
