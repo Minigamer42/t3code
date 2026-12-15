@@ -7,6 +7,7 @@ import {
   buildProjectGroups,
   derivePhysicalProjectKey,
   resolveScratchProjectScopeKey,
+  selectProjectGroupRepresentative,
   type ProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { Project } from "./types";
@@ -313,21 +314,19 @@ export function buildSidebarProjectPickerEntries(input: {
         )
       : false;
     const preferredProject = preferredProjectRef
-      ? (memberProjects.find(
+      ? memberProjects.find(
           (project) =>
             project.environmentId === preferredProjectRef.environmentId &&
             project.id === preferredProjectRef.projectId,
-        ) ??
-        memberProjects.find(
-          (project) => project.environmentId === preferredProjectRef.environmentId,
-        ))
+        )
       : null;
+    const targetEnvironmentId =
+      preferredProjectRef &&
+      memberProjects.some((project) => project.environmentId === preferredProjectRef.environmentId)
+        ? preferredProjectRef.environmentId
+        : group.environmentId;
     const targetProject =
-      preferredProject ??
-      memberProjects.find(
-        (project) => project.environmentId === group.environmentId && project.id === group.id,
-      ) ??
-      memberProjects[0];
+      preferredProject ?? selectProjectGroupRepresentative(memberProjects, targetEnvironmentId);
     if (!targetProject) return [];
 
     return [{ group, targetProject, isPreferred }];

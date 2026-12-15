@@ -121,6 +121,43 @@ function settings(
 }
 
 describe("buildProjectGroups", () => {
+  it.each(["/work/t3code", "C:\\work\\t3code"])(
+    "prefers the repository root over earlier subfolders on the selected environment at %s",
+    (rootPath) => {
+      const identity = { ...repositoryIdentity, rootPath };
+      const child = makeProject("child", `${rootPath}/plugin`, { repositoryIdentity: identity });
+      const root = makeProject("root", `${rootPath}/`, { repositoryIdentity: identity });
+      const remote = EnvironmentId.make("remote");
+      const remoteIdentity = { ...repositoryIdentity, rootPath: "/remote/repo" };
+      const remoteChild = makeProject("remote-child", "/remote/repo/plugin", {
+        environmentId: remote,
+        repositoryIdentity: remoteIdentity,
+      });
+      const remoteRoot = makeProject("remote-root", "/remote/repo", {
+        environmentId: remote,
+        repositoryIdentity: remoteIdentity,
+      });
+      const representative = (
+        projects: ReadonlyArray<EnvironmentProject>,
+        preferredEnvironmentId?: EnvironmentId,
+      ) =>
+        buildProjectGroups({
+          projects,
+          settings: settings("repository"),
+          preferredEnvironmentId: preferredEnvironmentId ?? null,
+        })[0]?.representative.id;
+      const projects = [child, remoteChild, root, remoteRoot];
+      expect(representative(projects)).toBe(root.id);
+      expect(representative(projects, environmentId)).toBe(root.id);
+      expect(representative(projects, remote)).toBe(remoteRoot.id);
+      expect(representative(projects, EnvironmentId.make("missing"))).toBe(root.id);
+      expect(representative([child, remoteChild, remoteRoot], environmentId)).toBe(child.id);
+      expect(representative([child, { ...root, archivedAt: "2026-07-02T00:00:00.000Z" }])).toBe(
+        child.id,
+      );
+    },
+  );
+
   it.each(["repository", "repository_path", "separate"] as const)(
     "keeps scratch project ownership separate by default in %s mode",
     (mode) => {

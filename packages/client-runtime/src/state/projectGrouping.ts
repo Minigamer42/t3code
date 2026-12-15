@@ -311,6 +311,23 @@ function selectProjectIdentitySource<TProject extends EnvironmentProject>(
   return freshestIdentifiedProject ?? winner;
 }
 
+export function selectProjectGroupRepresentative<TProject extends EnvironmentProject>(
+  projects: ReadonlyArray<TProject>,
+  preferredEnvironmentId?: EnvironmentId | null,
+): TProject | undefined {
+  const first =
+    projects.find((project) => project.environmentId === preferredEnvironmentId) ?? projects[0];
+  if (!first) return undefined;
+  return (
+    projects.find(
+      (project) =>
+        project.environmentId === first.environmentId &&
+        project.archivedAt == null &&
+        deriveRepositoryRelativeProjectPath(project) === "",
+    ) ?? first
+  );
+}
+
 export function buildProjectGroups<TProject extends EnvironmentProject>(input: {
   readonly projects: ReadonlyArray<TProject>;
   readonly settings: ProjectGroupingSettings;
@@ -372,10 +389,8 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(input: {
 
   const preferredEnvironmentId = input.preferredEnvironmentId ?? null;
   return Array.from(groupedMembers, ([key, members]) => {
-    const representative =
-      (preferredEnvironmentId
-        ? members.find((member) => member.project.environmentId === preferredEnvironmentId)?.project
-        : null) ?? members[0]!.project;
+    const projects = members.map((member) => member.project);
+    const representative = selectProjectGroupRepresentative(projects, preferredEnvironmentId)!;
     return {
       key,
       label:
@@ -385,7 +400,7 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(input: {
             ? deriveProjectGroupLabel({
                 groupKey: key,
                 representative,
-                members: members.map((member) => member.project),
+                members: projects,
               })
             : representative.title,
       representative,

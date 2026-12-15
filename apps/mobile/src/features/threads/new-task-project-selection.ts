@@ -1,6 +1,7 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { selectProjectGroupRepresentative } from "@t3tools/client-runtime/state/project-grouping";
 import { repositoryGroupingKeyOf, type EnvironmentId, type ServerConfig } from "@t3tools/contracts";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
@@ -24,10 +25,12 @@ export function getProjectScopeSelectionTarget(
   const rank = (project: EnvironmentProject) =>
     project.environmentId === preferredEnvironmentId ? 0 : project === scope.representative ? 1 : 2;
   const ordered = [...scope.projects].sort((left, right) => rank(left) - rank(right));
+  const connected = ordered.filter((project) => connectedEnvironmentIds.has(project.environmentId));
   return (
-    ordered.find((project) => connectedEnvironmentIds.has(project.environmentId)) ??
-    ordered[0] ??
-    scope.representative
+    selectProjectGroupRepresentative(
+      connected.length > 0 ? connected : ordered,
+      preferredEnvironmentId,
+    ) ?? scope.representative
   );
 }
 
