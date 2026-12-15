@@ -4873,9 +4873,7 @@ export const make = Effect.gen(function* () {
     },
   );
   const manageStack = Effect.fn("GitManager.manageStack")(function* (input: GitStackManageInput) {
-    const initialStatus = yield* input.action === "update"
-      ? branchStacks.inspect(input.cwd)
-      : stackStatus(input);
+    const initialStatus = yield* branchStacks.inspect(input.cwd);
     const maintain = Effect.fn("GitManager.maintainStack")(function* (
       report?: WorkflowProgress.ProgressReporter,
     ) {
@@ -4960,11 +4958,18 @@ export const make = Effect.gen(function* () {
         );
         return name;
       }, Effect.scoped);
+      const firstRetained = input.branches
+        ? status.layers.findIndex((layer) => input.branches!.includes(layer.branch))
+        : 0;
+      const removedParents = firstRetained > 0 ? status.layers.slice(0, firstRetained) : [];
+      const mergedParents = yield* Effect.forEach(removedParents, (layer) =>
+        branchPullRequest({ cwd: input.cwd, branch: layer.branch }).pipe(
+          Effect.map((pr) => (pr?.state === "merged" ? layer.branch : null)),
+        ),
+      );
       const updated = yield* branchStacks.manage(
         input,
-        status.layers
-          .filter((layer) => layer.pullRequest?.state === "merged")
-          .map((layer) => layer.branch),
+        mergedParents.filter((branch) => branch !== null),
         completePush,
         trackReport,
         (base, tip) =>
