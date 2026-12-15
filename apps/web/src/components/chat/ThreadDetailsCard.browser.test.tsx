@@ -166,11 +166,11 @@ it("reopens after a normal close", async () => {
   await expect.element(page.getByText("Details for thread-b")).toBeVisible();
 });
 
-it("returns to full density when hidden items make the content fit", async () => {
+it("keeps full density when content overflows or shrinks", async () => {
   using fixture = setup();
   await using screen = await render(<Card threadRef={threadB} inline fixture={fixture} rows={6} />);
   const card = page.getByRole("region", { name: "Thread details" });
-  await expect.element(card).toHaveAttribute("data-density", "compact");
+  await expect.element(card).toHaveAttribute("data-density", "full");
 
   await screen.rerender(<Card threadRef={threadB} inline fixture={fixture} rows={2} />);
   await expect.element(card).toHaveAttribute("data-density", "full");

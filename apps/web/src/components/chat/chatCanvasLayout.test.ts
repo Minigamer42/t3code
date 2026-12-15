@@ -254,7 +254,7 @@ describe("chat canvas layout", () => {
     expect(layout(532)).toEqual(narrowed);
   });
   it.each(["west", "north"] as const)(
-    "folds the card before moving a %s resize beside it",
+    "keeps full density as a %s resize reduces the card height",
     (direction) => {
       const container = { width: 1584, height: 988 };
       const source = { width: 1000, height: 1523 };
@@ -297,10 +297,10 @@ describe("chat canvas layout", () => {
       expect(compact.frame!.width).toBe(460);
       expect(compact.chat.left).toBe(364);
       expect(compact.overlapsDetailsCard).toBe(true);
-      expect(density(compact)).toBe("compact");
+      expect(density(compact)).toBe("full");
       expectClear(compact);
-      expect(density(layout(500))).toBe("compact");
-      expect(density(layout(520))).toBe("essential");
+      expect(density(layout(500))).toBe("full");
+      expect(density(layout(520))).toBe("full");
       expect(density(layout(540))).toBe("hidden");
       expect(layout(600).frame!.width).toBe(600);
       expect(layout(460)).toEqual(compact);
