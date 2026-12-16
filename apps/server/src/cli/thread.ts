@@ -1,5 +1,8 @@
 import {
   OrchestratorMcpFailure,
+  ThreadEventCallback,
+  ThreadEventWaitRegistration,
+  OrchestrationV2DispatchCommandResult,
   OrchestratorMcpThreadListResult,
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadSendResult,
@@ -733,6 +736,7 @@ const messageArgument = Argument.String("message").pipe(
 const threadArgument = Argument.String("thread").pipe(Argument.withDescription("Thread id."));
 
 const decodeThreadIdValue = Schema.decodeUnknownEffect(ThreadId);
+const decodeEventCallback = Schema.decodeUnknownEffect(Schema.fromJsonString(ThreadEventCallback));
 const decodeTitle = Schema.decodeUnknownEffect(TrimmedNonEmptyString);
 const decodeThreadId = (value: string) =>
   decodeThreadIdValue(value.trim()).pipe(
@@ -950,6 +954,104 @@ const threadShowCommand = Command.make("show", {
   ),
 );
 
+const threadEventWaitCommand = Command.make("wait-event", {
+  ...projectLocationFlags,
+  thread: threadArgument,
+  event: Flag.String("event"),
+  key: Flag.String("key"),
+  reason: Flag.String("reason"),
+  continuation: Flag.String("continuation"),
+  requestId: Flag.String("request-id"),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Register a one-shot event continuation; print the callback for its emitter.",
+  ),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const threadId = yield* decodeThreadId(flags.thread);
+      const continuation = yield* readMessageArgument(flags.continuation);
+      yield* withThreadTools(
+        flags,
+        Effect.fn("cli.thread.waitEvent")(function* (tools) {
+          const result = yield* tools.call(
+            "t3_event_wait",
+            {
+              threadId,
+              event: flags.event,
+              key: flags.key,
+              reason: flags.reason,
+              continuation,
+              clientRequestId: flags.requestId,
+            },
+            ThreadEventWaitRegistration,
+          );
+          yield* printJson(result);
+        }),
+      );
+    }).pipe(reportThreadErrors),
+  ),
+);
+
+const threadEventSignalCommand = Command.make("signal-event", {
+  ...projectLocationFlags,
+  callback: Argument.String("callback-json"),
+  detail: Flag.String("detail").pipe(Flag.optional),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Emit a native event through a registered callback; no agent message is sent.",
+  ),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const callback = yield* decodeEventCallback(flags.callback).pipe(
+        Effect.mapError(
+          () => new ThreadUsageError({ detail: "Pass the callback JSON returned by wait-event." }),
+        ),
+      );
+      yield* withThreadTools(
+        flags,
+        Effect.fn("cli.thread.signalEvent")(function* (tools) {
+          const result = yield* tools.call(
+            "t3_event_signal",
+            { callback, ...(Option.isSome(flags.detail) ? { detail: flags.detail.value } : {}) },
+            OrchestrationV2DispatchCommandResult,
+          );
+          yield* printJson(result);
+        }),
+      );
+    }).pipe(reportThreadErrors),
+  ),
+);
+
+const threadEventCancelCommand = Command.make("cancel-event", {
+  ...projectLocationFlags,
+  callback: Argument.String("callback-json"),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription("Cancel an event callback without starting its continuation."),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const callback = yield* decodeEventCallback(flags.callback).pipe(
+        Effect.mapError(
+          () => new ThreadUsageError({ detail: "Pass the callback JSON returned by wait-event." }),
+        ),
+      );
+      yield* withThreadTools(
+        flags,
+        Effect.fn("cli.thread.cancelEvent")(function* (tools) {
+          const result = yield* tools.call(
+            "t3_event_cancel",
+            { callback },
+            OrchestrationV2DispatchCommandResult,
+          );
+          yield* printJson(result);
+        }),
+      );
+    }).pipe(reportThreadErrors),
+  ),
+);
+
 export const threadCommand = Command.make("thread").pipe(
   Command.withDescription("Start, message, and read threads on the running server."),
   Command.withSubcommands([
@@ -957,5 +1059,8 @@ export const threadCommand = Command.make("thread").pipe(
     threadStartCommand,
     threadSendCommand,
     threadShowCommand,
+    threadEventWaitCommand,
+    threadEventSignalCommand,
+    threadEventCancelCommand,
   ]),
 );

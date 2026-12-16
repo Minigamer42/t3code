@@ -157,6 +157,40 @@ the message as its next turn. Pass `-` as the message to read it from stdin.
 2 when the agent waits for an answer you give in the app. Add `--json` for a
 result that always includes the thread id.
 
+### Resume a thread from an external event
+
+An agent can use `t3_event_wait` to register a one-shot continuation. It returns a `callback`
+object for the external service or script to save. The thread stays in Watching after its turn
+ends, without keeping the agent process running. The CLI exposes the same registration:
+
+```sh
+t3 thread wait-event "$id" --event checkout.ready --key "$request_id" \
+  --reason "Waiting for checkout capacity" \
+  --continuation "Recheck the lease and latest instructions, then continue." \
+  --request-id "$request_id" --json
+```
+
+Register before publishing work that can produce the event, so a fast completion cannot arrive
+before its callback exists. Reuse `--request-id` for a retry of the same registration. Save the
+returned `callback` object with the external work, then have its emitter call:
+
+```sh
+t3 thread signal-event "$callback_json" --detail "Checkout is ready for a claim" --json
+```
+
+Run this on the environment that registered the wait; use `--base-dir` when the server uses a
+custom data directory. Signalling records a native T3 event and queues the registered continuation
+in one transaction. Repeating the callback does not start another turn. If the owner is busy,
+the continuation queues behind its active turn.
+
+A signal is a reason to recheck the prerequisite; it does not allocate external resources. An
+emitter should persist its pending callback before changing external state, and retry delivery
+until T3 acknowledges it. For remote agent calls, the event tools accept `environmentId`.
+
+Use `t3_event_cancel` or `t3 thread cancel-event "$callback_json" --json` when the wait is no
+longer needed. A new turn keeps pending subscriptions; settling, archiving or deleting the
+thread ends them. Forks start without the source thread's subscriptions.
+
 ## Remove an agent
 
 Approved agents appear under **Settings → Sharing & access** like other clients.

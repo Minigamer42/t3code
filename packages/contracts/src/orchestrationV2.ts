@@ -465,6 +465,25 @@ const OrchestrationV2LastTitleRegeneration = Schema.Struct({
   completedAt: Schema.DateTimeUtc,
 });
 
+export const ThreadEventWaitSummary = Schema.Struct({
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(1024)),
+  event: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  key: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+  reason: TrimmedNonEmptyString.check(Schema.isMaxLength(512)),
+});
+export const ThreadEventWait = Schema.Struct({
+  ...ThreadEventWaitSummary.fields,
+  continuation: TrimmedNonEmptyString.check(Schema.isMaxLength(16_000)),
+});
+export const ThreadEventCallback = Schema.Struct({
+  threadId: ThreadId,
+  waitId: ThreadEventWait.fields.id,
+});
+export const ThreadEventWaitRegistration = Schema.Struct({
+  callback: ThreadEventCallback,
+  sequence: NonNegativeInt,
+});
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -504,6 +523,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   settledAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  eventWaits: Schema.optional(Schema.Array(ThreadEventWait)),
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -1372,6 +1392,12 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
     }),
     Schema.Struct({ kind: Schema.Literal("background_task") }),
     Schema.Struct({ kind: Schema.Literal("system") }),
+    Schema.Struct({
+      kind: Schema.Literal("event"),
+      waitId: ThreadEventWait.fields.id,
+      event: ThreadEventWait.fields.event,
+      key: ThreadEventWait.fields.key,
+    }),
   ],
   (kind) => Schema.Struct({ kind }),
   () => ({ kind: "background_task" }),
@@ -2013,6 +2039,9 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.visited",
       "thread.marked-unread",
       "thread.metadata-updated",
+      "thread.event-wait.registered",
+      "thread.event-wait.signalled",
+      "thread.event-wait.cancelled",
       "thread.pull-request-synced",
       "thread.runtime-mode-updated",
       "thread.interaction-mode-updated",
@@ -2263,6 +2292,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   archivedAt: Schema.NullOr(Schema.DateTimeUtc),
   settledOverride: Schema.NullOr(Schema.Literals(["settled", "active"])),
   settledAt: Schema.NullOr(Schema.DateTimeUtc),
+  pendingEventWaits: Schema.optional(Schema.Array(ThreadEventWaitSummary)),
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2960,6 +2990,9 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.marked-unread",
       "thread.pull-request-synced",
       "thread.metadata-updated",
+      "thread.event-wait.registered",
+      "thread.event-wait.signalled",
+      "thread.event-wait.cancelled",
       "thread.runtime-mode-updated",
       "thread.interaction-mode-updated",
       "thread.model-selection-updated",
@@ -3094,6 +3127,25 @@ export const OrchestrationV2StopToolInput = Schema.Struct({
 });
 
 export const OrchestrationV2Command = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("thread.event-wait.register"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    wait: ThreadEventWait,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.event-wait.signal"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    waitId: ThreadEventWait.fields.id,
+    detail: Schema.optional(Schema.String.check(Schema.isMaxLength(2000))),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.event-wait.cancel"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    waitId: ThreadEventWait.fields.id,
+  }),
   Schema.Struct({
     type: Schema.Literal("thread.stop"),
     commandId: CommandId,
