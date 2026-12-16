@@ -157,6 +157,15 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
       pinOrderKey: "a0",
       activeOrderKey: "a1",
       autoSettleDisabledAt: snoozedAt,
+      eventWaits: [
+        {
+          id: "wait",
+          event: "checkout.ready",
+          key: "request",
+          reason: "Checkout occupied",
+          continuation: "Continue.",
+        },
+      ],
       delegatedFrom: {
         environmentId: EnvironmentId.make("linked-environment"),
         threadId: ThreadId.make("linked-parent"),
@@ -210,6 +219,7 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
     assert.isUndefined(result.targetThread.pullRequests?.[0]?.reviewTarget);
     assert.isUndefined(result.targetThread.pullRequests?.[0]?.watch);
     assert.isUndefined(result.targetThread.pullRequests?.[0]?.endedWatch);
+    assert.deepEqual(result.targetThread.eventWaits, []);
     assert.isUndefined(result.targetThread.delegatedFrom);
     assert.isUndefined(result.targetThread.launchedFrom);
     assert.isUndefined(result.targetThread.handoff);

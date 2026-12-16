@@ -1,7 +1,7 @@
 import { graphemePrefixByCodePoints } from "@t3tools/shared/graphemes";
 
 import {
-  type CommandId,
+  CommandId,
   MessageId,
   type RuntimeRequestId,
   type RunId,
@@ -40,6 +40,8 @@ import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
 import { rejectionText } from "../../../orchestration-v2/runOutput.ts";
 import { ThreadToolkit } from "./tools.ts";
+
+const encodeEventWaitKey = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
 
 function cutQueuedText(text: string, limit: number) {
   const kept = graphemePrefixByCodePoints(text, limit);
@@ -567,6 +569,62 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         }
       }),
     ),
+  ),
+  t3_event_wait: McpToolAccess.writesThreads(
+    (input) => [input.threadId],
+    (input) =>
+      Effect.gen(function* () {
+        const { threads, projection } = yield* readThread(input.threadId);
+        const waitId = `event-wait:${yield* encodeEventWaitKey([projection.thread.id, input.clientRequestId]).pipe(Effect.mapError(unavailable))}`;
+        const result = yield* threads
+          .dispatch({
+            type: "thread.event-wait.register",
+            commandId: CommandId.make(waitId),
+            threadId: projection.thread.id,
+            wait: {
+              id: waitId,
+              event: input.event,
+              key: input.key,
+              reason: input.reason,
+              continuation: input.continuation,
+            },
+          })
+          .pipe(Effect.mapError(dispatchFailure));
+        return { sequence: result.sequence, callback: { threadId: projection.thread.id, waitId } };
+      }),
+  ),
+  t3_event_signal: McpToolAccess.writesThreads(
+    (input) => [input.callback.threadId],
+    (input) =>
+      Effect.gen(function* () {
+        const { threads } = yield* readThread(input.callback.threadId);
+        const result = yield* threads
+          .dispatch({
+            type: "thread.event-wait.signal",
+            commandId: CommandId.make(`event-signal:${input.callback.waitId}`),
+            threadId: input.callback.threadId,
+            waitId: input.callback.waitId,
+            ...(input.detail === undefined ? {} : { detail: input.detail }),
+          })
+          .pipe(Effect.mapError(dispatchFailure));
+        return { sequence: result.sequence };
+      }),
+  ),
+  t3_event_cancel: McpToolAccess.writesThreads(
+    (input) => [input.callback.threadId],
+    (input) =>
+      Effect.gen(function* () {
+        const { threads } = yield* readThread(input.callback.threadId);
+        const result = yield* threads
+          .dispatch({
+            type: "thread.event-wait.cancel",
+            commandId: CommandId.make(`event-cancel:${input.callback.waitId}`),
+            threadId: input.callback.threadId,
+            waitId: input.callback.waitId,
+          })
+          .pipe(Effect.mapError(dispatchFailure));
+        return { sequence: result.sequence };
+      }),
   ),
   t3_thread_organize: writesThread((input) =>
     Effect.gen(function* () {
