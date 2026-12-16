@@ -103,6 +103,7 @@ export function workEntryIconName(entry: WorkLogPresentationEntry): WorkEntryIco
         return "eye";
       case "background_task":
         return "zap";
+      case "event":
       case "system":
         return "t3-code";
       default:

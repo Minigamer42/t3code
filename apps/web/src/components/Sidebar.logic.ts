@@ -904,6 +904,8 @@ type ThreadStatusInput = Pick<
         "pendingRuntimeRequest" | "latestRunQuiet" | "lastResultAt" | "latestRunPermissionDenied"
       >
     | undefined;
+  blockedOnThreadWait?: boolean | undefined;
+  pendingEventWaits?: SidebarThreadSummary["pendingEventWaits"];
 };
 
 // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
@@ -1360,7 +1362,7 @@ export function resolveThreadStatusPill(input: {
 
   if (hasUnseenPermissionDenial(thread)) return needsYou;
 
-  if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) return waiting;
+  if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? []) || (thread.pendingEventWaits?.length ?? 0) > 0) return waiting;
 
   const hasPlanReadyPrompt =
     !thread.hasPendingUserInput &&
