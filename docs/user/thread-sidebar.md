@@ -168,6 +168,10 @@ moves into **Watching**. It leaves that section when the agent resumes, needs yo
 watching. Pinned, snoozed, and settled threads keep their placement. Watching is available even
 when the Working section is turned off.
 
+Agents can register a continuation for an external event. The thread stays in Watching after
+the turn ends until its emitter signals the callback or the wait is cancelled. T3 then queues
+the continuation automatically. A new message does not cancel the subscription.
+
 ### Fold working threads (beta)
 
 Threads that are working or waiting on work they will resume from move into a collapsed

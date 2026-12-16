@@ -272,6 +272,7 @@ export function resolveThreadListV2Status(
     | "pendingGuestMessageCount"
     | "runtime"
     | "blockedOnThreadWait"
+    | "pendingEventWaits"
   >,
 ): ThreadListV2Status {
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
@@ -299,7 +300,7 @@ export function resolveThreadListV2Status(
   if (thread.runtime?.status === "failed") {
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }
-  return "ready";
+  return (thread.pendingEventWaits?.length ?? 0) > 0 ? "waiting" : "ready";
 }
 
 export function threadListV2RowAccessibilityLabel(input: {

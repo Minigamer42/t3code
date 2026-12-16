@@ -667,6 +667,7 @@ type ThreadStatusInput = Pick<
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"] | undefined;
   blockedOnThreadWait?: boolean | undefined;
+  pendingEventWaits?: SidebarThreadSummary["pendingEventWaits"];
 };
 
 // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
@@ -931,6 +932,7 @@ type SidebarThreadStatusInput = Pick<
   | "pendingGuestMessageCount"
   | "runtime"
   | "blockedOnThreadWait"
+  | "pendingEventWaits"
 >;
 
 export function resolveSidebarThreadStatus(thread: SidebarThreadStatusInput): SidebarThreadStatus {
@@ -962,7 +964,7 @@ export function resolveSidebarThreadStatus(thread: SidebarThreadStatusInput): Si
   if (thread.runtime?.status === "failed") {
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }
-  return "ready";
+  return (thread.pendingEventWaits?.length ?? 0) > 0 ? "waiting" : "ready";
 }
 
 /** Sidebar row status: a failure the user has already opened settles to ready, like Done. */
@@ -1251,7 +1253,8 @@ export function resolveThreadStatusPill(input: {
 
   if (
     (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) ||
-    backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])
+    backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? []) ||
+    (thread.pendingEventWaits?.length ?? 0) > 0
   ) {
     return {
       label: "Waiting",
