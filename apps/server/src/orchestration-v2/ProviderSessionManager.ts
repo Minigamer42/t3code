@@ -2074,13 +2074,10 @@ export const layerWithOptions = (
                   latest.loadedProviderThreadKeyByThread,
                 );
                 loadedProviderThreadKeyByThread.delete(input.threadId);
-                const idleThreadUnloads = new Map(latest.idleThreadUnloads);
-                idleThreadUnloads.delete(input.threadId);
                 const updated = new Map(current);
                 updated.set(key, {
                   ...latest,
                   loadedProviderThreadKeyByThread,
-                  idleThreadUnloads,
                 });
                 return [true, updated] as const;
               });
@@ -2090,7 +2087,7 @@ export const layerWithOptions = (
                   providerThread: pending.providerThread,
                   archive: archiveThread,
                 }).pipe(Effect.timeout(UNLOAD_THREAD_TIMEOUT_MS));
-              yield* unload(archive).pipe(
+              return yield* unload(archive).pipe(
                 // A failed or timed-out archive may have left the thread loaded.
                 Effect.catch((cause) =>
                   archive
@@ -2105,22 +2102,32 @@ export const layerWithOptions = (
                 Effect.tap(() =>
                   Ref.update(sessions, (current) => {
                     const latest = current.get(key);
-                    if (latest?.runtime !== entry.runtime) return current;
+                    if (
+                      latest?.runtime !== entry.runtime ||
+                      latest.idleThreadUnloads.get(input.threadId)?.generation !== input.generation
+                    )
+                      return current;
+                    const idleThreadUnloads = new Map(latest.idleThreadUnloads);
+                    idleThreadUnloads.delete(input.threadId);
                     const linkedEnvironmentsByThread = new Map(latest.linkedEnvironmentsByThread);
                     linkedEnvironmentsByThread.delete(input.threadId);
-                    return new Map(current).set(key, { ...latest, linkedEnvironmentsByThread });
+                    return new Map(current).set(key, {
+                      ...latest,
+                      idleThreadUnloads,
+                      linkedEnvironmentsByThread,
+                    });
                   }),
                 ),
+                Effect.as("unloaded" as const),
                 Effect.catchCause((cause) =>
                   Effect.logWarning("orchestration-v2.driver-session.idle-unload-failed", {
                     providerSessionId: input.providerSessionId,
                     threadId: input.threadId,
                     providerThreadId: pending.providerThread.id,
                     cause,
-                  }),
+                  }).pipe(Effect.as("deferred" as const)),
                 ),
               );
-              return "unloaded" as const;
             }),
           );
           // Wait outside the lock so the next attach is not blocked.
