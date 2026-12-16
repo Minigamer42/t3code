@@ -49,6 +49,7 @@ import {
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
 } from "lucide-react";
+import { flushSync } from "react-dom";
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
@@ -1661,7 +1662,7 @@ function PullRequestCodeTab({
             <TooltipTrigger
               render={
                 <Toggle
-                  aria-label={fileTreeOpen ? "Hide file tree" : "Show file tree"}
+                  aria-label={fileTreeOpen ? "Show diffs" : "Show file tree"}
                   variant="ghost"
                   size="sm"
                   pressed={fileTreeOpen}
@@ -1671,9 +1672,7 @@ function PullRequestCodeTab({
             >
               <FolderTreeIcon className="size-3.5" />
             </TooltipTrigger>
-            <TooltipPopup side="top">
-              {fileTreeOpen ? "Hide file tree" : "Show file tree"}
-            </TooltipPopup>
+            <TooltipPopup side="top">{fileTreeOpen ? "Show diffs" : "Show file tree"}</TooltipPopup>
           </Tooltip>
         ) : null}
       </div>
@@ -1687,6 +1686,10 @@ function PullRequestCodeTab({
       if (canLoadNextSlice) loadNextSlice();
       return;
     }
+    if (fileTreeOpen) {
+      setFileTreeOpen(false);
+      return;
+    }
     answeredRevealNonce.current = revealRequest.nonce;
     revealFile(revealRequest.path);
   });
@@ -1695,7 +1698,7 @@ function PullRequestCodeTab({
     // oxlint-disable-next-line react/set-state-in-effect -- A reveal for a file not loaded yet pages forward, which sets the slice cursor.
     answerReveal();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Re-checked as pages load until the requested file arrives.
-  }, [canLoadNextSlice, items, revealRequest]);
+  }, [canLoadNextSlice, items, revealRequest, fileTreeOpen]);
   // The store clears a settled link after this render, so one link must not reveal twice.
   const answeredLink = useRef<string | null>(null);
   const revealLink = useEffectEvent(() => {
@@ -1719,6 +1722,10 @@ function PullRequestCodeTab({
         answeredLink.current = key;
         onRevealSettled?.(revealUrl);
       }
+      return;
+    }
+    if (fileTreeOpen) {
+      setFileTreeOpen(false);
       return;
     }
     answeredLink.current = key;
@@ -1747,7 +1754,7 @@ function PullRequestCodeTab({
     // oxlint-disable-next-line react/set-state-in-effect -- revealing unfolds the target and may request the next diff page
     revealLink();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- retries the reveal as diff pages and viewer items arrive
-  }, [revealUrl, pendingLinkPath, canLoadNextSlice, items]);
+  }, [revealUrl, pendingLinkPath, canLoadNextSlice, items, fileTreeOpen]);
   const withToolbar = (body: ReactNode) => (
     <div className="flex h-full min-h-0 flex-col">
       {toolbar}
@@ -1851,7 +1858,7 @@ function PullRequestCodeTab({
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
-          className="relative min-h-0 min-w-0 flex-1"
+          className={cn("relative min-h-0 min-w-0 flex-1", fileTreeOpen && "hidden")}
           onWheelCapture={codeViewReveal.cancel}
           onTouchStartCapture={codeViewReveal.cancel}
           onPointerDownCapture={codeViewReveal.cancel}
@@ -1896,18 +1903,14 @@ function PullRequestCodeTab({
           </FileViewedToggleContext>
         </div>
         {fileTreeOpen ? (
-          <FileExplorerPane
-            resizable
-            storageKey="t3code:diff-file-tree-width"
-            defaultWidth={320}
-            defaultWidthFraction={0.4}
-            minWidth={192}
-            resizeLabel="Resize PR Code files"
-          >
+          <FileExplorerPane resizable={false}>
             <DiffFileTree
               ariaLabel={`${capitalizeTerm(term)} #${detail.number} files`}
               entries={fileTreeEntries}
-              onSelectFile={revealFile}
+              onSelectFile={(path) => {
+                flushSync(() => setFileTreeOpen(false));
+                revealFile(path);
+              }}
               footer={
                 nextCursor === null ? null : (
                   <div className="shrink-0 border-t border-border/60 p-2">
