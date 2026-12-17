@@ -719,6 +719,35 @@ describe("evaluatePullRequestWatch", () => {
     assert.deepEqual(evaluatePullRequestWatch(report.next, detail(), comments).changes, []);
   });
 
+  it.each([
+    "✅ Codex mit ChatGPT has started. You can view progress [here](https://git.example/session/737).",
+    '✅ Codex mit ChatGPT has started. You can view progress <a href="https://git.example/session/737">here</a>.',
+  ])("consumes the review-start notice without waking: %s", (body) => {
+    const notice = remark("ai-codex-mit-chatgpt-sewobe", "2026-10-02T12:06:00Z", body);
+    const watching = watch({ wakes: PULL_REQUEST_WATCH_WAKE_LIMIT - 1 });
+    const report = evaluatePullRequestWatch(watching, detail(), [notice]);
+    assert.deepEqual(report.changes, []);
+    assert.equal(report.next.remarksThrough, notice.createdAt);
+    assert.deepEqual(report.next.remarkIds, [notice.id]);
+    assert.equal(report.next.wakes, watching.wakes);
+    assert.isFalse(report.exhausted);
+    assert.deepEqual(evaluatePullRequestWatch(report.next, detail(), [notice]).changes, []);
+
+    const finding = { ...notice, body: `${body}\n\nPlease guard the empty list.` };
+    assert.deepEqual(evaluatePullRequestWatch(watching, detail(), [finding]).changes, [
+      { kind: "remarks", remarks: [finding] },
+    ]);
+    const edited = { ...finding, editedAt: "2026-10-02T12:07:00Z" };
+    assert.deepEqual(evaluatePullRequestWatch(report.next, detail(), [edited]).changes, [
+      { kind: "remarks", remarks: [edited] },
+    ]);
+    assert.deepEqual(
+      evaluatePullRequestWatch(watching, detail({ checks: [check("test", "failure")] }), [notice])
+        .changes,
+      [{ kind: "checks-failed", failed: [check("test", "failure")] }],
+    );
+  });
+
   it("cuts a long remark in the wake message without splitting an emoji", () => {
     const body = `${"x".repeat(196)}🚀 and more`;
     const report = evaluatePullRequestWatch(watch(), detail(), [
