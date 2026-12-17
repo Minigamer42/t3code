@@ -4330,6 +4330,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
+                    const firstActiveGroupKey = sidebarListItems.find(
+                      (item) =>
+                        item.kind === "group" &&
+                        item.section === "active" &&
+                        groupOutlines.has(item.key),
+                    )?.key;
                     const items: ReactNode[] = [
                       <SidebarDraftBlock
                         key="draft-sessions"
@@ -4356,6 +4362,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           <SidebarThreadGroup
                             key={outline.id}
                             outline={outline}
+                            className={item.key === firstActiveGroupKey ? "mt-auto" : undefined}
                             canEdit={canOperateThreads(outline.members)}
                             canSettle={canOperateThreads(outline.members, true)}
                             canPin={
@@ -4540,7 +4547,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="working-shelf-header"
                               marker="working-header"
-                              className="mt-auto"
+                              className={cn(firstActiveGroupKey === undefined && "mt-auto")}
                               label={gt({ context: "sidebar section" })`Working`}
                               count={workingThreads.length}
                               toggle={{
@@ -4555,7 +4562,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="watching-shelf-header"
                               marker="watching-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
+                              className={cn(
+                                firstActiveGroupKey === undefined &&
+                                  workingThreads.length === 0 &&
+                                  "mt-auto",
+                              )}
                               label="Watching"
                               count={watchingThreads.length}
                               toggle={{
@@ -4570,7 +4581,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
+                              className={cn(
+                                firstActiveGroupKey === undefined &&
+                                  workingThreads.length === 0 &&
+                                  "mt-auto",
+                              )}
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
                               toggle={{
@@ -4586,7 +4601,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="settled-shelf-header"
                               marker="settled-header"
                               className={cn(
-                                workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
+                                firstActiveGroupKey === undefined &&
+                                  workingThreads.length + snoozedThreads.length === 0 &&
+                                  "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}
