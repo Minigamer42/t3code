@@ -51533,5 +51533,38 @@
     " zdalnych"
   ],
   "550ec76451c8c4da": "Wymuszony push przepisuje zdalną historię stosu do tej gałęzi włącznie. Publikacja zostanie przerwana, jeśli gałąź zdalna ponownie się zmieni.",
-  "32196d6d3f48b672": "Zabezpieczenie lease blokuje push, jeśli gałąź zmieniła się od ostatniego pobrania w tym środowisku."
+  "32196d6d3f48b672": "Zabezpieczenie lease blokuje push, jeśli gałąź zmieniła się od ostatniego pobrania w tym środowisku.",
+  "62d5d6223163b419": "Uruchom ponownie backend dostawcy",
+  "3f3a35c4eeb4ffa7": "Przebuduj i uruchom ponownie serwer",
+  "2d0b6b7038c84281": "Niewystarczające uprawnienia",
+  "aecb4a3464b63b8f": "Przebudowa ze źródeł jest niedostępna na tym serwerze. Zaktualizuj go lub użyj instalacji ze źródeł w systemie Linux albo WSL z systemd.",
+  "4f69ec4a6b2ff702": "Buduje bieżącą kopię bez pobierania zmian z Git.",
+  "46f783063ba3c6fa": [
+    "Przebudować i uruchomić ponownie T3 Code na ",
+    [
+      "machine"
+    ],
+    "? Bieżąca kopia zostanie zbudowana bez pobierania zmian z Git. W razie błędu serwer pozostanie uruchomiony. Po udanym budowaniu uruchomi się ponownie i na krótko rozłączy klientów."
+  ],
+  "f6ad6cb49549e202": [
+    "Budowanie T3 Code na ",
+    [
+      "machine"
+    ],
+    "…"
+  ],
+  "d629548bb0ba218a": [
+    "Żądanie przebudowy na ",
+    [
+      "machine"
+    ],
+    " nie powiodło się"
+  ],
+  "6f813d3563d6c1b3": [
+    "Budowanie na ",
+    [
+      "machine"
+    ],
+    " zakończone. Ponowne uruchamianie serwera…"
+  ]
 }

@@ -164,7 +164,6 @@ import {
 import {
   readVisibleThreadShells,
   useAnyEnvironmentHiding,
-  useDelegatedUnderParent,
   useHiddenThreadKeys,
   useEnvironmentThreadRefs,
   useProjects,
@@ -289,6 +288,7 @@ import {
   PORT_FORWARD_GROUP_PREFIX,
   useCommandPalettePortForwardItem,
 } from "./CommandPalettePortForwardItems";
+import { SOURCE_REBUILD_GROUP, useCommandPaletteRebuildItem } from "./CommandPaletteRebuildItems";
 import {
   CommandPaletteVirtualizedResults,
   createPaletteHighlight,
@@ -620,6 +620,7 @@ function OpenCommandPaletteDialog(props: {
     activeThread ? scopeThreadRef(activeThread.environmentId, activeThread.id) : null,
   );
   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
+  const rebuildItem = useCommandPaletteRebuildItem();
   const portForwardItem = useCommandPalettePortForwardItem({
     activeThread: activeThread ?? null,
     query: deferredQuery,
@@ -1722,6 +1723,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  actionItems.push(rebuildItem);
   if (portForwardItem) actionItems.push(portForwardItem);
 
   const promptLinkTarget = paletteRouteTarget
@@ -1876,7 +1878,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:restart-provider-backend",
       searchTerms: ["restart", "provider", "backend", "codex", "mcp", "tools", "cache"],
-      title: "Restart provider backend",
+      title: gt`Restart provider backend`,
       disabled: !restartProviderBackend.allowed,
       icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
       run: () =>
@@ -2251,7 +2253,9 @@ function OpenCommandPaletteDialog(props: {
                 ? changeThemeItem.groups
                 : currentView?.groups[0]?.value === "appearance"
                   ? changeAppearanceItem.groups
-                  : (currentView?.groups ?? rootGroups);
+                  : currentView?.groups[0]?.value === SOURCE_REBUILD_GROUP
+                    ? rebuildItem.groups
+                    : (currentView?.groups ?? rootGroups);
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;

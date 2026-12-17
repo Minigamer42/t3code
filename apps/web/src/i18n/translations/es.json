@@ -43408,5 +43408,37 @@
     " remotos"
   ],
   "550ec76451c8c4da": "El push forzado reescribe el historial remoto de la pila hasta esta rama incluida. La publicación se detiene si una rama remota vuelve a cambiar.",
-  "32196d6d3f48b672": "La protección lease impide el push si la rama cambió desde la última descarga en este entorno."
+  "32196d6d3f48b672": "La protección lease impide el push si la rama cambió desde la última descarga en este entorno.",
+  "62d5d6223163b419": "Reiniciar el backend del proveedor",
+  "3f3a35c4eeb4ffa7": "Compilar y reiniciar el servidor",
+  "2d0b6b7038c84281": "Permisos insuficientes",
+  "aecb4a3464b63b8f": "Este servidor no permite compilar desde el código fuente. Actualízalo o usa una instalación desde el código fuente en Linux o WSL con systemd.",
+  "4f69ec4a6b2ff702": "Compila la copia actual sin descargar cambios de Git.",
+  "46f783063ba3c6fa": [
+    "¿Compilar y reiniciar T3 Code en ",
+    [
+      "machine"
+    ],
+    "? Se compila la copia actual sin descargar cambios de Git. Si falla, el servidor sigue funcionando. Si tiene éxito, se reinicia y sus clientes se desconectan brevemente."
+  ],
+  "f6ad6cb49549e202": [
+    "Compilando T3 Code en ",
+    [
+      "machine"
+    ],
+    "…"
+  ],
+  "d629548bb0ba218a": [
+    "La solicitud de compilación falló en ",
+    [
+      "machine"
+    ]
+  ],
+  "6f813d3563d6c1b3": [
+    "Compilación completada en ",
+    [
+      "machine"
+    ],
+    ". Reiniciando el servidor…"
+  ]
 }

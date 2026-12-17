@@ -211,6 +211,16 @@ export const make = Effect.gen(function* () {
     desktopManaged: serverConfig.mode === "desktop",
     launcherManaged: launcher.managed,
   });
+  const hostCwd = yield* HostProcess.WorkingDirectory;
+  const hostArgs = yield* HostProcess.Arguments;
+  const serverSourceRebuild =
+    hostPlatform === "linux" &&
+    serverConfig.mode === "web" &&
+    !serverConfig.devUrl &&
+    !launcher.managed &&
+    path.basename(hostCwd) === "server" &&
+    path.basename(path.dirname(hostCwd)) === "apps" &&
+    path.resolve(hostCwd, hostArgs[1] ?? "") === path.join(hostCwd, "dist/bin.mjs");
   const serverInstallation = serverSelfUpdate === null ? yield* resolveServerInstallation : null;
   // The desktop reports whether it can install updates; requests travel over its control fd.
   const desktopAppUpdate =
@@ -316,6 +326,7 @@ export const make = Effect.gen(function* () {
       cloudVoiceTranscription: true,
       voicePcm16: true,
       voiceM4a: (yield* findVoiceDecoder) ? "decode" : "passthrough",
+      serverSourceRebuild,
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
       ...(serverInstallation === null ? {} : { serverInstallation }),
       ...(serverSelfUpdate === "boot-service" || desktopAppUpdate

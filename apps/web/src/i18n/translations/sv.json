@@ -43229,5 +43229,37 @@
     " uppströms"
   ],
   "550ec76451c8c4da": "En tvingad push skriver om stackens fjärrhistorik till och med den här grenen. Publiceringen avbryts om en fjärrgren ändras igen.",
-  "32196d6d3f48b672": "Lease-skyddet stoppar pushen om grenen har ändrats sedan den senast hämtades i den här miljön."
+  "32196d6d3f48b672": "Lease-skyddet stoppar pushen om grenen har ändrats sedan den senast hämtades i den här miljön.",
+  "62d5d6223163b419": "Starta om leverantörens backend",
+  "3f3a35c4eeb4ffa7": "Bygg om och starta om servern",
+  "2d0b6b7038c84281": "Otillräckliga behörigheter",
+  "aecb4a3464b63b8f": "Ombyggnad från källkod är inte tillgänglig på den här servern. Uppdatera den eller använd en källkodsinstallation på Linux eller WSL med systemd.",
+  "4f69ec4a6b2ff702": "Bygger aktuell arbetskopia utan att hämta Git-ändringar.",
+  "46f783063ba3c6fa": [
+    "Bygga om och starta om T3 Code på ",
+    [
+      "machine"
+    ],
+    "? Aktuell arbetskopia byggs utan att hämta Git-ändringar. Om bygget misslyckas fortsätter servern att köra. Om det lyckas startas servern om och klienterna kopplas från en kort stund."
+  ],
+  "f6ad6cb49549e202": [
+    "Bygger T3 Code på ",
+    [
+      "machine"
+    ],
+    "…"
+  ],
+  "d629548bb0ba218a": [
+    "Begäran om ombyggnad misslyckades på ",
+    [
+      "machine"
+    ]
+  ],
+  "6f813d3563d6c1b3": [
+    "Bygget lyckades på ",
+    [
+      "machine"
+    ],
+    ". Startar om servern…"
+  ]
 }

@@ -1371,19 +1371,18 @@ export function createServerEnvironmentAtoms<R, E>(
           settings === null
             ? null
             : Object.fromEntries(
-                Object.entries(settings.projectSettingsOverrides).flatMap(
-                  ([projectId, override]) =>
-                    override.mcpServers === undefined && override.disabledSkills === undefined
-                      ? []
-                      : [
-                          [
-                            projectId,
-                            {
-                              mcpServers: override.mcpServers,
-                              disabledSkills: override.disabledSkills,
-                            },
-                          ],
+                Object.entries(settings.projectSettingsOverrides).flatMap(([projectId, override]) =>
+                  override.mcpServers === undefined && override.disabledSkills === undefined
+                    ? []
+                    : [
+                        [
+                          projectId,
+                          {
+                            mcpServers: override.mcpServers,
+                            disabledSkills: override.disabledSkills,
+                          },
                         ],
+                      ],
                 ),
               ),
         providers:
@@ -1612,20 +1611,23 @@ export function createServerEnvironmentAtoms<R, E>(
   const updateSettings = {
     ...sendSettings,
     offlinePermissionAtom: canUpdateSettingsAtom,
-    run: (
-      registry: AtomRegistry.AtomRegistry,
-      target: Parameters<typeof sendSettings.run>[1],
-    ) => Effect.suspend(() => {
-      if (settingsQueue && !registry.get(settingsReadyAtom(target.environmentId))) {
-        const session = registry.get(sessions.sessionStateAtom(target.environmentId));
-        const denied = sendSettings
-          .requiredScopes(target.input)
-          .find((scope) => sessionDeniesScope(session, scope));
-        if (denied)
-          return Effect.fail(new EnvironmentAuthorizationError({ requiredScope: denied, message: "This connection lacks permission to change these settings." }));
-      }
-      return (settingsQueue?.command ?? sendSettings).run(registry, target);
-    }),
+    run: (registry: AtomRegistry.AtomRegistry, target: Parameters<typeof sendSettings.run>[1]) =>
+      Effect.suspend(() => {
+        if (settingsQueue && !registry.get(settingsReadyAtom(target.environmentId))) {
+          const session = registry.get(sessions.sessionStateAtom(target.environmentId));
+          const denied = sendSettings
+            .requiredScopes(target.input)
+            .find((scope) => sessionDeniesScope(session, scope));
+          if (denied)
+            return Effect.fail(
+              new EnvironmentAuthorizationError({
+                requiredScope: denied,
+                message: "This connection lacks permission to change these settings.",
+              }),
+            );
+        }
+        return (settingsQueue?.command ?? sendSettings).run(registry, target);
+      }),
   };
 
   // Read when an item's view opens: the live list holds only the newest runs of every subject.
@@ -2151,6 +2153,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverUpdateProvider,
     }),
     updateServer,
+    rebuildSource: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:rebuild-source",
+      tag: WS_METHODS.serverRebuildSource,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
     stageServerUpdate: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:stage-update",
       tag: WS_METHODS.serverUpdateServer,

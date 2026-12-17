@@ -43202,5 +43202,38 @@
     " im Upstream"
   ],
   "550ec76451c8c4da": "Ein Force-Push schreibt die Remote-Historie des Stacks bis einschließlich dieses Branches neu. Die Veröffentlichung stoppt, wenn sich ein Remote-Branch erneut ändert.",
-  "32196d6d3f48b672": "Die Lease verhindert den Push, wenn sich der Branch seit dem letzten Abruf durch diese Umgebung geändert hat."
+  "32196d6d3f48b672": "Die Lease verhindert den Push, wenn sich der Branch seit dem letzten Abruf durch diese Umgebung geändert hat.",
+  "62d5d6223163b419": "Provider-Backend neu starten",
+  "3f3a35c4eeb4ffa7": "Server neu bauen und starten",
+  "2d0b6b7038c84281": "Unzureichende Berechtigungen",
+  "aecb4a3464b63b8f": "Dieser Server kann nicht aus dem Quellcode neu gebaut werden. Aktualisiere ihn oder verwende eine Quellinstallation unter Linux oder WSL mit systemd.",
+  "4f69ec4a6b2ff702": "Baut den aktuellen Checkout, ohne Git-Änderungen abzurufen.",
+  "46f783063ba3c6fa": [
+    "T3 Code auf ",
+    [
+      "machine"
+    ],
+    " neu bauen und starten? Der aktuelle Checkout wird ohne Abrufen von Git-Änderungen gebaut. Bei einem Fehler läuft der Server weiter. Nach erfolgreichem Build startet er neu und trennt seine Clients kurzzeitig."
+  ],
+  "f6ad6cb49549e202": [
+    "T3 Code wird auf ",
+    [
+      "machine"
+    ],
+    " gebaut…"
+  ],
+  "d629548bb0ba218a": [
+    "Build-Anfrage auf ",
+    [
+      "machine"
+    ],
+    " fehlgeschlagen"
+  ],
+  "6f813d3563d6c1b3": [
+    "Build auf ",
+    [
+      "machine"
+    ],
+    " erfolgreich. Server wird neu gestartet…"
+  ]
 }
