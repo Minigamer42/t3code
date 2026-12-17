@@ -43184,5 +43184,23 @@
     [
       "filters"
     ]
-  ]
+  ],
+  "57ae4168857067bb": "Lokale und Upstream-Historie sind auseinandergelaufen. Ein normaler Push kann diesen Branch daher nicht aktualisieren.",
+  "a6b40f48f64dffbf": "Ausstehende Änderungen werden committet und der Upstream-Branch wird neu geschrieben.",
+  "d621a31904ee23f8": "Der Upstream-Branch wird neu geschrieben.",
+  "18ab2adf94320c5e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " lokal,",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " im Upstream"
+  ],
+  "550ec76451c8c4da": "Ein Force-Push schreibt die Remote-Historie des Stacks bis einschließlich dieses Branches neu. Die Veröffentlichung stoppt, wenn sich ein Remote-Branch erneut ändert.",
+  "32196d6d3f48b672": "Die Lease verhindert den Push, wenn sich der Branch seit dem letzten Abruf durch diese Umgebung geändert hat."
 }

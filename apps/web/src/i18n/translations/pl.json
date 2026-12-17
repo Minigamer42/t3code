@@ -51515,5 +51515,23 @@
     [
       "filters"
     ]
-  ]
+  ],
+  "57ae4168857067bb": "Historia lokalna i zdalna rozeszły się, więc zwykły push nie może zaktualizować tej gałęzi.",
+  "a6b40f48f64dffbf": "Ta operacja zapisuje oczekujące zmiany w commicie i przepisuje historię gałęzi zdalnej.",
+  "d621a31904ee23f8": "Ta operacja przepisuje historię gałęzi zdalnej.",
+  "18ab2adf94320c5e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " lokalnych,",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " zdalnych"
+  ],
+  "550ec76451c8c4da": "Wymuszony push przepisuje zdalną historię stosu do tej gałęzi włącznie. Publikacja zostanie przerwana, jeśli gałąź zdalna ponownie się zmieni.",
+  "32196d6d3f48b672": "Zabezpieczenie lease blokuje push, jeśli gałąź zmieniła się od ostatniego pobrania w tym środowisku."
 }

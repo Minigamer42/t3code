@@ -25235,5 +25235,7 @@
   "e7ea26e167758e80": "Push on new branch",
   "988be3865ba45edf": "Cancel split",
   "8a703b8a93e89acc": "Commit",
-  "054bbd9ebfbd513d": "Commit dialog…"
+  "054bbd9ebfbd513d": "Commit dialog…",
+  "54316810152fb707": "lease 付きで強制プッシュしますか？",
+  "59f69aa8e21840be": "lease 付きで強制プッシュ"
 }

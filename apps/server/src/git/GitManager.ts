@@ -112,10 +112,7 @@ import type { ProviderChangeRequestActivity } from "@t3tools/source-control-core
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { createdPullRequestKey } from "./linkCreatedPullRequest.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import {
-  extractBranchNameFromRemoteRef,
-  parseRemoteRefWithRemoteNames,
-} from "./remoteRefs.ts";
+import { extractBranchNameFromRemoteRef, parseRemoteRefWithRemoteNames } from "./remoteRefs.ts";
 import * as StackReviewDependencies from "./StackReviewDependencies.ts";
 import * as BranchStackWorkflow from "./BranchStackWorkflow.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
@@ -4501,7 +4498,11 @@ export const make = Effect.gen(function* () {
       yield* Fiber.join(hooks);
     }
     const push = needsPush
-      ? yield* pushCurrentBranch(input.cwd, status.branch, input.headBranch === undefined ? undefined : { expectedBranch: input.headBranch }).pipe(
+      ? yield* pushCurrentBranch(
+          input.cwd,
+          status.branch,
+          input.headBranch === undefined ? undefined : { expectedBranch: input.headBranch },
+        ).pipe(
           Effect.mapError(
             (cause) =>
               pushHooksUnapproved(status.branch ?? "HEAD", cause) ??
@@ -6863,7 +6864,12 @@ export const make = Effect.gen(function* () {
           (input.action === "create_pr" &&
             (!initialStatus.hasUpstream || (yield* createPrNeedsPush(input.cwd, initialStatus))));
 
-        if (input.forceWithLease && input.action !== "push" && input.action !== "commit_push") {
+        if (
+          input.forceWithLease &&
+          !maintainStack &&
+          input.action !== "push" &&
+          input.action !== "commit_push"
+        ) {
           return yield* new GitManagerError({
             operation: "runStackedAction",
             cwd: input.cwd,

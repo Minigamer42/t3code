@@ -43294,5 +43294,23 @@
     [
       "filters"
     ]
-  ]
+  ],
+  "57ae4168857067bb": "The local and upstream histories have diverged, so a regular push cannot update this branch.",
+  "a6b40f48f64dffbf": "This commits pending changes and rewrites the upstream branch.",
+  "d621a31904ee23f8": "This rewrites the upstream branch.",
+  "18ab2adf94320c5e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " local,",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " upstream"
+  ],
+  "550ec76451c8c4da": "Force pushing rewrites remote history for the stack through this branch. Publication stops if a remote branch changes again.",
+  "32196d6d3f48b672": "The lease prevents the push if it changed since this environment last fetched it."
 }

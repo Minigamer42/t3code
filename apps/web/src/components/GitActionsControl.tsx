@@ -38,6 +38,7 @@ import { CommandId, type ProjectId, type ThreadId } from "@t3tools/contracts/bas
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { GitStackedAction, VcsStatusResult } from "@t3tools/contracts/git";
 import {
+import { GitManagerError } from "@t3tools/contracts/git";
   SourceControlProviderKind,
   type SourceControlCloneProtocol,
   type SourceControlProviderDiscoveryItem,
@@ -50,6 +51,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { memo, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { flushSync } from "react-dom";
@@ -180,6 +182,8 @@ export interface GitActionsBranchFollower {
   readonly canFollow: () => boolean;
   readonly follow: (branch: string) => void;
 }
+
+const isGitManagerError = Schema.is(GitManagerError);
 
 interface GitActionsViewProps {
   compact?: boolean;
@@ -1137,7 +1141,9 @@ function CheckoutGitActionsControl({
   );
   const projectId = owner?.projectId ?? null;
   const [inlineSuccess, setInlineSuccess] = useState<InlineGitActionSuccess | null>(null);
-  const [forcePushAction, setForcePushAction] = useState<RunGitActionWithToastInput | null>(null);
+  const [forcePushAction, setForcePushAction] = useState<
+    (RunGitActionWithToastInput & { stackConflict?: string }) | null
+  >(null);
   const [pendingDefaultBranchAction, setPendingDefaultBranchAction] =
     useState<PendingDefaultBranchAction | null>(null);
   const pendingThreadBranchSyncRef = useRef<PendingThreadBranchSync | null>(null);
@@ -1428,7 +1434,9 @@ function CheckoutGitActionsControl({
     quickAction.disabled &&
     !changesTotals.insertions &&
     !changesTotals.deletions;
-  const canForcePushWithLease = requiresForcePushConfirmation(gitStatusForActions);
+  const canForcePushWithLease =
+    forcePushAction?.stackConflict !== undefined ||
+    requiresForcePushConfirmation(gitStatusForActions);
   const pendingDefaultBranchActionCopy = pendingDefaultBranchAction
     ? resolveDefaultBranchActionDialogCopy(
         {
@@ -1583,6 +1591,26 @@ function CheckoutGitActionsControl({
       }
 
       const error = squashAtomCommandFailure(result);
+      if (
+        !forceWithLease &&
+        !featureBranch &&
+        actionBranch !== null &&
+        isGitManagerError(error) &&
+        error.reason === "force-push-required"
+      ) {
+        setForcePushAction({
+          action,
+          ...(splitCommits !== undefined ? { splitCommits } : {}),
+          ...(commitMessage ? { commitMessage } : {}),
+          ...(instructions ? { instructions } : {}),
+          ...(filePaths ? { filePaths } : {}),
+          expectedBranch: actionBranch,
+          featureBranch: false,
+          statusOverride: actionStatus,
+          stackConflict: error.detail,
+        });
+        return false;
+      }
       const errorToastTiming = resolveGitActionResultToastTiming("error");
       toastManager.add(
         stackedThreadToast({
@@ -2681,8 +2709,8 @@ function CheckoutGitActionsControl({
           <DialogHeader>
             <DialogTitle>Force push with lease?</DialogTitle>
             <DialogDescription>
-              The local and upstream histories have diverged, so a regular push cannot update this
-              branch.
+              {forcePushAction?.stackConflict ??
+                gt`The local and upstream histories have diverged, so a regular push cannot update this branch.`}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -2698,20 +2726,40 @@ function CheckoutGitActionsControl({
                     <span className="text-warning">Warning: default refName</span>
                   </>
                 ) : null}
-                <span className="text-muted-foreground">Commits</span>
-                <span>
-                  {gitStatusForActions?.aheadCount ?? 0} local,{" "}
-                  {gitStatusForActions?.behindCount ?? 0} upstream
-                </span>
+                {forcePushAction?.stackConflict === undefined ? (
+                  <>
+                    <span className="text-muted-foreground">
+                      <T>Commits</T>
+                    </span>
+                    <span>
+                      <T>
+                        <Var>{gitStatusForActions?.aheadCount ?? 0}</Var> local,{" "}
+                        <Var>{gitStatusForActions?.behindCount ?? 0}</Var> upstream
+                      </T>
+                    </span>
+                  </>
+                ) : null}
               </div>
             </div>
             <div className="flex gap-2 rounded-lg border border-warning/25 bg-warning/8 p-3 text-sm">
               <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
               <p>
-                {forcePushAction?.action === "commit_push"
-                  ? "This commits pending changes and rewrites the upstream branch."
-                  : "This rewrites the upstream branch."}{" "}
-                The lease prevents the push if it changed since this environment last fetched it.
+                {forcePushAction?.stackConflict !== undefined ? (
+                  <T>
+                    Force pushing rewrites remote history for the stack through this branch.
+                    Publication stops if a remote branch changes again.
+                  </T>
+                ) : (
+                  <>
+                    {forcePushAction?.action === "commit_push"
+                      ? gt`This commits pending changes and rewrites the upstream branch.`
+                      : gt`This rewrites the upstream branch.`}{" "}
+                    <T>
+                      The lease prevents the push if it changed since this environment last fetched
+                      it.
+                    </T>
+                  </>
+                )}
               </p>
             </div>
           </DialogPanel>
