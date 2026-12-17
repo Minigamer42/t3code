@@ -1,3 +1,4 @@
+import type { PullRequestJob } from "@t3tools/contracts";
 import { removeAgentCredits } from "@t3tools/source-control-core/server/mergeMessage";
 import { isCommitSha } from "@t3tools/source-control-core/server/pullRequestUtils";
 import {
@@ -432,6 +433,12 @@ export class GitLabPullRequestCli extends Context.Service<
     readonly getMergeRequestPreview: (
       input: ProviderRepositoryRef & { readonly number: number },
     ) => Effect.Effect<GitLabMergeRequestListItem, GitLabPullRequestCliError>;
+    readonly getJob: (input: {
+      readonly cwd: string;
+      readonly host?: string | undefined;
+      readonly repository: string;
+      readonly jobId: string;
+    }) => Effect.Effect<PullRequestJob, GitLabPullRequestCliError>;
 
     readonly getMergeRequestDetail: (input: {
       readonly cwd: string;
@@ -1101,6 +1108,30 @@ function actionArgs(
       throw new Error(`GitLab merge request action ${action} is unsupported`);
   }
 }
+
+const decodeJobJson = Schema.decodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      id: Schema.Number,
+      name: Schema.String,
+      status: Schema.Literals([
+        "created",
+        "pending",
+        "running",
+        "waiting_for_resource",
+        "preparing",
+        "scheduled",
+        "canceling",
+        "success",
+        "failed",
+        "canceled",
+        "skipped",
+        "manual",
+      ]),
+      web_url: Schema.NullOr(Schema.String),
+    }),
+  ),
+);
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -2459,6 +2490,34 @@ export const make = Effect.gen(function* () {
         decode: decodeGraphqlListSupportJson,
       }),
     ),
+
+    getJob: Effect.fn("GitLabPullRequestCli.getJob")(function* (input) {
+      const reply = yield* api({
+        cwd: input.cwd,
+        host: input.host,
+        path: `projects/${projectPath(input.repository)}/jobs/${encodeURIComponent(input.jobId)}`,
+      });
+      const raw = yield* decodeJobJson(reply.stdout).pipe(
+        Effect.mapError(
+          (cause) =>
+            new GitLabMergeRequestReadError({
+              command: "glab",
+              cwd: input.cwd,
+              operation: "getJob",
+              cause,
+            }),
+        ),
+      );
+      if (reply.stdoutTruncated || String(raw.id) !== input.jobId) {
+        return yield* new GitLabMergeRequestReadError({
+          command: "glab",
+          cwd: input.cwd,
+          operation: "getJob",
+          cause: new Error("Job response did not match the requested ID."),
+        });
+      }
+      return { id: String(raw.id), name: raw.name, status: raw.status, url: raw.web_url };
+    }),
 
     getMergeRequestDetail: Effect.fn("GitLabPullRequestCli.getMergeRequestDetail")(
       function* (input) {

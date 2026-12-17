@@ -13,6 +13,7 @@ import type {
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
 } from "@t3tools/contracts/threadPullRequest";
+import type { PullRequestActivity, PullRequestJob } from "@t3tools/contracts/pullRequest";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { commandIndicatesFailure, compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import {
@@ -56,6 +57,8 @@ import { isTerminalRunStatus } from "./ThreadManagementService.ts";
 import {
   combinePullRequestWatchWakes,
   evaluatePullRequestWatch,
+  evaluatePullRequestJobs,
+  type PullRequestWatchReport,
   PULL_REQUEST_WATCH_NO_CHECKS_MS,
   pullRequestWatchEndMessage,
   pullRequestWatchMessage,
@@ -171,7 +174,8 @@ interface HeldWake {
   readonly reason?: WatchEndReason;
 }
 
-const watchKey = ({ thread, watch }: WatchTarget) => `${thread.id} ${watch.startedAt}`;
+const watchKey = ({ thread, watch }: WatchTarget) =>
+  `${thread.id} ${watch.startedAt} ${watch.revision ?? 0}`;
 
 type WatchEndReason =
   | "merged"
@@ -272,6 +276,10 @@ const checksBeforeOf = ({ watch }: WatchTarget) => ({
 function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatch): boolean {
   return (
     left.startedAt === right.startedAt &&
+    left.revision === right.revision &&
+    left.allEvents === right.allEvents &&
+    (left.jobs ?? []).map((job) => job.id).join("\n") ===
+      (right.jobs ?? []).map((job) => job.id).join("\n") &&
     left.headSha === right.headSha &&
     left.failedChecks.join("\n") === right.failedChecks.join("\n") &&
     (left.failedAttemptIds ?? []).join("\n") === (right.failedAttemptIds ?? []).join("\n") &&
@@ -421,6 +429,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       threadId: target.thread.id,
       ...identityOf(target.link),
       startedAt: target.watch.startedAt,
+      ...(target.watch.revision === undefined ? {} : { revision: target.watch.revision }),
       watch: next,
       ...checksBeforeOf(target),
       ...(endedWatch === undefined ? {} : { endedWatch }),
@@ -570,12 +579,18 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       threadId: first.target.thread.id,
       ...identityOf(first.target.link),
       startedAt: first.target.watch.startedAt,
+      ...(first.target.watch.revision === undefined
+        ? {}
+        : { revision: first.target.watch.revision }),
       watch: first.next,
       ...checksBeforeOf(first.target),
       ...(first.endedWatch === undefined ? {} : { endedWatch: first.endedWatch }),
       others: rest.map((item) => ({
         ...identityOf(item.target.link),
         startedAt: item.target.watch.startedAt,
+        ...(item.target.watch.revision === undefined
+          ? {}
+          : { revision: item.target.watch.revision }),
         watch: item.next,
         ...checksBeforeOf(item.target),
         ...(item.endedWatch === undefined ? {} : { endedWatch: item.endedWatch }),
@@ -725,14 +740,77 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       ),
     );
 
+  const reportTarget = Effect.fn("PullRequestWatchReactor.reportTarget")((
+    group: WatchGroup,
+    target: WatchTarget,
+    report: PullRequestWatchReport,
+    baseBranch: string,
+  ) => {
+    if (report.changes.length === 0) {
+      return watchesEqual(report.next, target.watch) ? Effect.void : record(target, report.next);
+    }
+    const jobsRemain = (report.next.jobs?.length ?? 0) > 0;
+    const next =
+      report.exhausted && jobsRemain ? { ...report.next, allEvents: false } : report.next;
+    const stopped = (report.exhausted && !jobsRemain) || (next.allEvents === false && !jobsRemain);
+    return hold({
+      groupKey: group.key,
+      target,
+      next: stopped ? null : next,
+      ...(stopped ? { endedWatch: next } : {}),
+      wake: {
+        ...pullRequestWatchMessage({
+          number: target.link.number,
+          url: target.link.url,
+          baseBranch,
+          headSha: report.next.headSha,
+          report: { ...report, next },
+        }),
+        includesRemarks: report.changes.some(
+          (change) => change.kind === "remarks" || change.kind === "job-finished",
+        ),
+      },
+      ...(report.exhausted && stopped ? { reason: "comment-limit" as const } : {}),
+    });
+  });
+
   const readGroup = Effect.fn("PullRequestWatchReactor.readGroup")(function* (
     group: WatchGroup,
     fingerprint: ProviderChangeRequestWatchFingerprint | null,
   ) {
     const now = yield* Clock.currentTimeMillis;
     const last = lastReads.get(group.key);
+    const reference = referenceOf(group);
+    const ids = [
+      ...new Set(group.targets.flatMap((target) => (target.watch.jobs ?? []).map((job) => job.id))),
+    ];
+    const jobs = (yield* Effect.forEach(
+      ids,
+      (jobId) =>
+        pullRequests.job({ ...reference, jobId }).pipe(
+          Effect.map((job): PullRequestJob | null => job),
+          Effect.catchCause((cause) =>
+            logFailure("pull request job watch read failed", { jobId, pullRequest: group.key })(
+              cause,
+            ).pipe(Effect.as(null)),
+          ),
+        ),
+      { concurrency: GROUP_READS },
+    )).filter((job) => job !== null);
+    const reportJobs = () =>
+      eachTarget(group, (target) =>
+        reportTarget(
+          group,
+          target,
+          evaluatePullRequestJobs(target.watch, jobs),
+          target.link.snapshot?.baseBranch ?? "base branch",
+        ),
+      );
     const plan = planRead(group, last, fingerprint, now);
-    if (!plan.detail) return;
+    if (!plan.detail || group.targets.every((target) => target.watch.allEvents === false)) {
+      yield* reportJobs();
+      return;
+    }
     const newWatch =
       last === undefined || group.targets.some((target) => !last.watches.has(watchKey(target)));
     let pending = newWatch ? undefined : last.pending;
@@ -741,7 +819,6 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       // A new watch or changed host remarks needs a fresh view of every tail.
       threadTails.delete(group.key);
     }
-    const reference = referenceOf(group);
     // Invalidate cached reads before using the newer fingerprint; clients receive no notification.
     if (fingerprint !== null || restart) yield* pullRequests.invalidate({ reference });
     const [detailRead, activityRead] = yield* Effect.all(
@@ -756,6 +833,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       { concurrency: 2 },
     );
     if (Exit.isFailure(detailRead)) {
+      yield* reportJobs();
       if (Cause.hasInterruptsOnly(detailRead.cause))
         return yield* Effect.failCause(detailRead.cause);
       if (!pending) lastReads.delete(group.key);
@@ -919,35 +997,14 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       status: fingerprint?.status ?? null,
       remarks: fingerprint?.remarks ?? null,
     });
-    yield* eachTarget({ ...group, targets }, (target) => {
-      const report = evaluatePullRequestWatch(target.watch, detail, remarks, now);
-      if (report.changes.length > 0) {
-        const wake = {
-          ...pullRequestWatchMessage({
-            number: target.link.number,
-            url: target.link.url,
-            baseBranch: detail.baseBranch,
-            headSha: report.next.headSha,
-            report,
-          }),
-          includesRemarks: report.changes.some((change) => change.kind === "remarks"),
-        };
-        // An ending watch keeps what this pass saw, so watching again starts from it.
-        return hold(
-          report.exhausted
-            ? {
-                groupKey: group.key,
-                target,
-                next: null,
-                endedWatch: report.next,
-                wake,
-                reason: "comment-limit",
-              }
-            : { groupKey: group.key, target, next: report.next, wake },
-        );
-      }
-      return watchesEqual(report.next, target.watch) ? Effect.void : record(target, report.next);
-    });
+    yield* eachTarget({ ...group, targets }, (target) =>
+      reportTarget(
+        group,
+        target,
+        evaluatePullRequestWatch(target.watch, detail, remarks, now, jobs),
+        detail.baseBranch,
+      ),
+    );
   });
 
   const pollChecks = Effect.fn("PullRequestWatchReactor.pollChecks")(function* (group: WatchGroup) {
@@ -1080,7 +1137,11 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
           ? Effect.void
           : pullRequests.invalidate({ reference: referenceOf(group) })
         ).pipe(
-          Effect.andThen(fingerprintOf(group)),
+          Effect.andThen(
+            group.targets.every((target) => target.watch.allEvents === false)
+              ? Effect.succeed(null)
+              : fingerprintOf(group),
+          ),
           Effect.tap((fingerprint) => {
             const last = lastReads.get(group.key);
             // Open pull request views refresh only when the host state moved.
