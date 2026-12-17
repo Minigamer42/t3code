@@ -1,3 +1,4 @@
+import type { PullRequestWatchInput } from "./tools.ts";
 import {
   CommandId,
   type OrchestrationProjectShell,
@@ -64,6 +65,12 @@ function entryOf(
     url: link.url,
     source: link.source,
     watching: link.watch !== undefined,
+    ...(link.watch?.jobs === undefined
+      ? {}
+      : {
+          allEvents: link.watch.allEvents !== false,
+          jobIds: link.watch.jobs.map((job) => job.id),
+        }),
     state: link.snapshot?.state ?? null,
     title: link.snapshot?.title ?? null,
     headBranch: link.snapshot?.headBranch ?? null,
@@ -199,18 +206,25 @@ const make = Effect.gen(function* () {
 
   // The domain service owns the registration span.
   const setWatching = Effect.fnUntraced(function* (
-    input: PullRequestTargetInput,
+    input: PullRequestWatchInput,
     watching: boolean,
   ) {
     const scope = yield* McpInvocationContext.requireMcpCapability("pull-requests");
     const threadId = input.threadId ?? scope.thread?.threadId;
     if (threadId === undefined) return yield* new PullRequestThreadRequiredError();
-    return yield* watches.setWatching({ threadId, target: input, watching }).pipe(
-      Effect.catchTags({
-        PullRequestWatchThreadNotFoundError: (error) =>
-          threadNotFound(engine, scope, error.threadId, error.message),
-      }),
-    );
+    return yield* watches
+      .setWatching({
+        threadId,
+        target: input,
+        watching,
+        ...(input.jobId === undefined ? {} : { jobId: input.jobId }),
+      })
+      .pipe(
+        Effect.catchTags({
+          PullRequestWatchThreadNotFoundError: (error) =>
+            threadNotFound(engine, scope, error.threadId, error.message),
+        }),
+      );
   });
 
   const locateAll = Effect.fn("PullRequestsToolkit.locateAll")(function* (

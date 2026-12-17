@@ -67,6 +67,7 @@ import {
   ThreadPullRequestSnapshot,
   ThreadPullRequestStack,
   ThreadPullRequestWatch,
+  PullRequestJob,
 } from "./threadPullRequest.ts";
 import {
   ProviderApprovalDecision,
@@ -3369,6 +3370,8 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request.watch"),
+    jobId: Schema.optional(TrimmedNonEmptyString),
+    job: Schema.optional(PullRequestJob),
     commandId: CommandId,
     threadId: ThreadId,
     ...ThreadPullRequestKey.fields,
@@ -3731,6 +3734,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     ...ThreadPullRequestKey.fields,
     startedAt: IsoDateTime,
+    revision: Schema.optional(NonNegativeInt),
     watch: Schema.NullOr(ThreadPullRequestWatch),
     /**
      * The watch's `checksPending` when this read started. A push that clears it during the read
@@ -3745,6 +3749,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
         Schema.Struct({
           ...ThreadPullRequestKey.fields,
           startedAt: IsoDateTime,
+          revision: Schema.optional(NonNegativeInt),
           watch: Schema.NullOr(ThreadPullRequestWatch),
           checksPendingBefore: Schema.optional(Schema.Boolean),
           endedWatch: Schema.optional(ThreadPullRequestWatch),

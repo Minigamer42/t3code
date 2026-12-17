@@ -4799,6 +4799,186 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
+  it.effect(
+    "watches exact jobs independently across completion races, restarts and broad PR watches",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadId = ThreadId.make("runtime-job-watch");
+        const projectId = ProjectId.make("job-watch-project");
+        yield* seedProject({
+          projectId,
+          title: "Job watches",
+          workspaceRoot: "/workspace/job-watch",
+          defaultModelSelection: null,
+          createdAt: "2026-10-01T00:00:00.000Z",
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("job-watch-create"),
+          threadId,
+          projectId,
+          title: "Job watches",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+        const key = { host: "gitlab.example.com", repository: "acme/app", number: 12 };
+        const job = (id: string, status = "running") => ({
+          id,
+          name: `job-${id}`,
+          status,
+          url: `https://gitlab.example.com/acme/app/-/jobs/${id}`,
+        });
+        const register = (id: string) =>
+          orchestrator.dispatch({
+            type: "thread.pull-request.watch",
+            commandId: CommandId.make(`job-watch-start-${id}`),
+            threadId,
+            ...key,
+            watching: true,
+            jobId: id,
+            job: job(id),
+            link: {
+              url: "https://gitlab.example.com/acme/app/-/merge_requests/12",
+              source: "agent",
+            },
+          });
+        const currentWatch = Effect.map(
+          orchestrator.getThreadShell(threadId),
+          (thread) => thread?.pullRequests?.[0]?.watch,
+        );
+        const notifications = Effect.map(
+          orchestrator.getThreadRecords(threadId, ["messages"]),
+          ({ messages }) => messages.flatMap((message) => message.notification ?? []),
+        );
+        yield* register("42");
+        yield* register("43");
+        assert.deepEqual(
+          (yield* currentWatch)?.jobs?.map((job) => job.id),
+          ["42", "43"],
+        );
+        assert.isFalse((yield* currentWatch)?.allEvents);
+        assert.isTrue((yield* currentWatch)?.checksPending);
+
+        const statuses = new Map([
+          ["42", "success"],
+          ["43", "running"],
+        ]);
+        const reading = yield* Deferred.make<void>();
+        const finishRead = yield* Deferred.make<void>();
+        let blockRead = false;
+        const host = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.mock(PullRequestService.PullRequestService)({
+            invalidate: () => Effect.void,
+            watchFingerprint: () =>
+              Effect.succeed({ status: "unchanged", remarks: "unchanged", coversDetail: true }),
+            job: ({ jobId }) =>
+              Effect.gen(function* () {
+                if (blockRead && jobId === "43") {
+                  yield* Deferred.succeed(reading, undefined);
+                  yield* Deferred.await(finishRead);
+                }
+                return job(jobId, statuses.get(jobId) ?? "running");
+              }),
+            detail: () =>
+              Effect.succeed(
+                watchedPullRequestDetail({ projectId, number: 12, at: "2026-10-02T12:00:00.000Z" }),
+              ),
+            activity: () =>
+              Effect.succeed({
+                comments: [],
+                commentCount: 0,
+                commentsTruncated: false,
+                reviewThreads: [],
+                commits: [],
+              }),
+          }),
+        );
+        const reactor = yield* PullRequestWatchReactor.make.pipe(Effect.provide(host));
+        yield* reactor.sweep;
+        assert.deepEqual(
+          (yield* notifications).map((notification) => notification.summary),
+          ["#12: job 42: success"],
+        );
+        assert.deepEqual(
+          (yield* currentWatch)?.jobs?.map((job) => job.id),
+          ["43"],
+        );
+        assert.isTrue((yield* currentWatch)?.checksPending);
+        const restarted = yield* PullRequestWatchReactor.make.pipe(Effect.provide(host));
+        yield* restarted.sweep;
+        assert.lengthOf(yield* notifications, 1);
+
+        statuses.set("43", "failed");
+        blockRead = true;
+        const inFlight = yield* restarted.sweep.pipe(Effect.forkChild);
+        yield* Deferred.await(reading);
+        yield* register("44");
+        yield* Deferred.succeed(finishRead, undefined);
+        yield* Fiber.join(inFlight);
+        assert.deepEqual(
+          (yield* currentWatch)?.jobs?.map((job) => job.id),
+          ["43", "44"],
+        );
+        assert.lengthOf(yield* notifications, 1);
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make("job-watch-stop-44"),
+          threadId,
+          ...key,
+          watching: false,
+          jobId: "44",
+        });
+        yield* restarted.sweep;
+        assert.isUndefined(yield* currentWatch);
+        const completed = yield* notifications;
+        assert.deepEqual(completed.map((notification) => notification.summary).toSorted(), [
+          "#12: job 42: success",
+          "#12: job 43: failed",
+        ]);
+        assert.equal(
+          completed.find((notification) => notification.summary === "#12: job 43: failed")?.outcome,
+          "failed",
+        );
+        yield* restarted.sweep;
+        assert.lengthOf(yield* notifications, 2);
+
+        yield* register("45");
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make("job-watch-broad"),
+          threadId,
+          ...key,
+          watching: true,
+        });
+        assert.isTrue((yield* currentWatch)?.allEvents);
+        statuses.set("45", "success");
+        yield* restarted.sweep;
+        assert.deepEqual((yield* currentWatch)?.jobs, []);
+        assert.isTrue((yield* currentWatch)?.allEvents);
+        assert.isTrue(
+          (yield* notifications).some((notification) =>
+            notification.summary.includes("job 45: success"),
+          ),
+        );
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make("job-watch-stop-all"),
+          threadId,
+          ...key,
+          watching: false,
+        });
+        assert.isUndefined(yield* currentWatch);
+      }),
+  );
+
   it.effect("baselines a new watch across restarts and reports later changes", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -5325,126 +5505,150 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
   );
 
   // regression: #21155 watching a pull request again repeated news the thread already got
-  it.effect("a watch that ends on the comment limit keeps what its last pass saw", () =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const threadId = ThreadId.make("runtime-pull-request-watch-limit");
-      const projectId = ProjectId.make("pr-watch-limit-project");
-      yield* seedProject({
-        projectId,
-        title: "Watch limit",
-        workspaceRoot: "/workspace/watch-limit",
-        defaultModelSelection: null,
-        createdAt: "2026-10-01T00:00:00.000Z",
-      });
-      yield* orchestrator.dispatch({
-        type: "thread.create",
-        createdBy: "user",
-        creationSource: "web",
-        commandId: CommandId.make("pr-watch-limit-create"),
-        threadId,
-        projectId,
-        title: "Watch limit",
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: null,
-        worktreePath: null,
-      });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 13 };
-      const watch = (id: string) =>
-        orchestrator.dispatch({
-          type: "thread.pull-request.watch",
-          commandId: CommandId.make(`pr-watch-limit-${id}`),
+  it.effect.each([false, true])(
+    "a watch that ends on the comment limit keeps what its last pass saw, with jobs: %s",
+    (withJobs) =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadId = ThreadId.make(`runtime-pull-request-watch-limit-${withJobs}`);
+        const projectId = ProjectId.make(`pr-watch-limit-project-${withJobs}`);
+        yield* seedProject({
+          projectId,
+          title: "Watch limit",
+          workspaceRoot: "/workspace/watch-limit",
+          defaultModelSelection: null,
+          createdAt: "2026-10-01T00:00:00.000Z",
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`pr-watch-limit-create-${withJobs}`),
+          threadId,
+          projectId,
+          title: "Watch limit",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+        const key = { host: "github.com", repository: "pingdotgg/t3code", number: 13 };
+        const watch = (id: string) =>
+          orchestrator.dispatch({
+            type: "thread.pull-request.watch",
+            commandId: CommandId.make(`pr-watch-limit-${withJobs}-${id}`),
+            threadId,
+            ...key,
+            watching: true,
+            link: { url: "https://github.com/pingdotgg/t3code/pull/13", source: "agent" },
+          });
+        const watchOf = Effect.map(
+          orchestrator.getThreadShell(threadId),
+          (thread) => thread?.pullRequests?.[0],
+        );
+        yield* watch("start");
+        const started = (yield* watchOf)?.watch;
+        assert.isDefined(started);
+        if (started === undefined) return;
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request-watch.sync",
+          commandId: CommandId.make(`pr-watch-limit-told-${withJobs}`),
           threadId,
           ...key,
-          watching: true,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/13", source: "agent" },
+          startedAt: started.startedAt,
+          watch: {
+            ...started,
+            ...(withJobs
+              ? { jobs: [{ id: "42", name: "debug:ssh", status: "running", url: null }] }
+              : {}),
+            headSha: "abc1234def",
+            passed: true,
+            passedChecks: ["lint"],
+            wakes: PULL_REQUEST_WATCH_WAKE_LIMIT - 1,
+          },
         });
-      const watchOf = Effect.map(
-        orchestrator.getThreadShell(threadId),
-        (thread) => thread?.pullRequests?.[0],
-      );
-      yield* watch("start");
-      const started = (yield* watchOf)?.watch;
-      assert.isDefined(started);
-      if (started === undefined) return;
-      yield* orchestrator.dispatch({
-        type: "thread.pull-request-watch.sync",
-        commandId: CommandId.make("pr-watch-limit-told"),
-        threadId,
-        ...key,
-        startedAt: started.startedAt,
-        watch: {
-          ...started,
-          headSha: "abc1234def",
-          passed: true,
-          passedChecks: ["lint"],
-          wakes: PULL_REQUEST_WATCH_WAKE_LIMIT - 1,
-        },
-      });
 
-      let status: "pending" | "success" = "pending";
-      const commentAt = DateTime.formatIso(
-        DateTime.add(DateTime.makeUnsafe(started.startedAt), { seconds: 1 }),
-      );
-      const host = Layer.mergeAll(
-        NodeServices.layer,
-        NodeCrypto.layer,
-        Layer.mock(PullRequestService.PullRequestService)({
-          detail: () =>
-            Effect.sync(() => ({
-              ...watchedPullRequestDetail({ projectId, number: 13, at: commentAt }),
-              checks: [{ name: "lint", status, description: null, url: null, required: true }],
-            })),
-          activity: () =>
-            Effect.succeed({
-              comments: [
-                {
-                  id: "reviewer-comment",
-                  kind: "issue-comment" as const,
-                  author: { login: "reviewer", name: null, avatarUrl: null },
-                  body: "One more thing.",
-                  createdAt: commentAt,
-                  url: "https://github.com/pingdotgg/t3code/pull/13#comment",
-                  path: null,
-                  reviewState: null,
-                },
-              ],
-              commentCount: 1,
-              commentsTruncated: false,
-              reviewThreads: [],
-              commits: [],
-            }),
-        }),
-      );
-      const summaries = Effect.map(
-        orchestrator.getThreadRecords(threadId, ["messages"]),
-        ({ messages }) => messages.flatMap((message) => message.notification?.summary ?? []),
-      );
-      const reactor = yield* PullRequestWatchReactor.make.pipe(Effect.provide(host));
-      yield* reactor.sweep;
-      const ended = yield* watchOf;
-      assert.isUndefined(ended?.watch);
-      assert.isFalse(ended?.endedWatch?.passed);
-      assert.deepEqual(yield* summaries, ["#13: new comments, stopped watching"]);
+        let status: "pending" | "success" = "pending";
+        let jobStatus = "running";
+        const commentAt = DateTime.formatIso(
+          DateTime.add(DateTime.makeUnsafe(started.startedAt), { seconds: 1 }),
+        );
+        const host = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.mock(PullRequestService.PullRequestService)({
+            job: () =>
+              Effect.sync(() => ({ id: "42", name: "debug:ssh", status: jobStatus, url: null })),
+            detail: () =>
+              Effect.sync(() => ({
+                ...watchedPullRequestDetail({ projectId, number: 13, at: commentAt }),
+                checks: [{ name: "lint", status, description: null, url: null, required: true }],
+              })),
+            activity: () =>
+              Effect.succeed({
+                comments: [
+                  {
+                    id: "reviewer-comment",
+                    kind: "issue-comment" as const,
+                    author: { login: "reviewer", name: null, avatarUrl: null },
+                    body: "One more thing.",
+                    createdAt: commentAt,
+                    url: "https://github.com/pingdotgg/t3code/pull/13#comment",
+                    path: null,
+                    reviewState: null,
+                  },
+                ],
+                commentCount: 1,
+                commentsTruncated: false,
+                reviewThreads: [],
+                commits: [],
+              }),
+          }),
+        );
+        const summaries = Effect.map(
+          orchestrator.getThreadRecords(threadId, ["messages"]),
+          ({ messages }) => messages.flatMap((message) => message.notification?.summary ?? []),
+        );
+        const reactor = yield* PullRequestWatchReactor.make.pipe(Effect.provide(host));
+        yield* reactor.sweep;
+        const ended = yield* watchOf;
+        if (withJobs) {
+          assert.isFalse(ended?.watch?.allEvents);
+          assert.deepEqual(
+            ended?.watch?.jobs?.map((job) => job.id),
+            ["42"],
+          );
+          assert.deepEqual(yield* summaries, ["#13: new comments, stopped PR watch"]);
+          jobStatus = "success";
+          yield* reactor.sweep;
+          assert.isUndefined((yield* watchOf)?.watch);
+          assert.deepEqual((yield* summaries).toSorted(), [
+            "#13: job 42: success",
+            "#13: new comments, stopped PR watch",
+          ]);
+          return;
+        }
+        assert.isUndefined(ended?.watch);
+        assert.isFalse(ended?.endedWatch?.passed);
+        assert.deepEqual(yield* summaries, ["#13: new comments, stopped watching"]);
 
-      status = "success";
-      yield* TestClock.adjust("10 minutes");
-      yield* watch("again");
-      yield* reactor.sweep;
-      assert.deepEqual(yield* summaries, [
-        "#13: new comments, stopped watching",
-        "#13: checks passed",
-      ]);
-      yield* orchestrator.dispatch({
-        type: "thread.pull-request.watch",
-        commandId: CommandId.make("pr-watch-limit-end"),
-        threadId,
-        ...key,
-        watching: false,
-      });
-    }),
+        status = "success";
+        yield* TestClock.adjust("10 minutes");
+        yield* watch("again");
+        yield* reactor.sweep;
+        assert.deepEqual(yield* summaries, [
+          "#13: new comments, stopped watching",
+          "#13: checks passed",
+        ]);
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make(`pr-watch-limit-end-${withJobs}`),
+          threadId,
+          ...key,
+          watching: false,
+        });
+      }),
   );
 
   // regression: #23701 a head no check runs on never woke the watch

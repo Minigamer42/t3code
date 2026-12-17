@@ -1,3 +1,4 @@
+import type { PullRequestJob } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
@@ -430,6 +431,10 @@ export interface PullRequestProviderApi {
   readonly getChangeRequestStack?: (
     input: ProviderRepositoryRef & { readonly includeDetails?: boolean; readonly number: number },
   ) => Effect.Effect<ProviderChangeRequestStack | null, PullRequestProviderError>;
+
+  readonly getJob?: (
+    input: ProviderRepositoryRef & { readonly jobId: string },
+  ) => Effect.Effect<PullRequestJob, PullRequestProviderError>;
 
   readonly getChangeRequestActivity: (
     input: ProviderRepositoryRef & { readonly number: number },

@@ -1,3 +1,4 @@
+import { isActivePullRequestJob } from "@t3tools/contracts";
 import type {
   OrchestrationV2ThreadLinkMetadata,
   GuestShareId,
@@ -4073,7 +4074,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           pullRequestSnapshotEndsWatch(link?.snapshot ?? null, entry.startedAt),
       );
       if (
-        entries.some(({ entry, link }) => link?.watch?.startedAt !== entry.startedAt) ||
+        entries.some(
+          ({ entry, link }) =>
+            link?.watch?.startedAt !== entry.startedAt ||
+            (link.watch.revision ?? 0) !== (entry.revision ?? 0),
+        ) ||
         (wake && inactive) ||
         // One wake cannot drop the news of just some of its pull requests; the sender splits it.
         (entries.length > 1 && outdated.some(Boolean))
@@ -4295,6 +4300,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .pipe(mapDispatchError(command)))
     ) {
       return;
+    }
+    if (
+      command.type === "thread.pull-request.watch" &&
+      command.watching &&
+      command.jobId !== undefined &&
+      (command.job === undefined ||
+        command.job.id !== command.jobId ||
+        !isActivePullRequestJob(command.job))
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "An exact job watch requires the matching active job reading.",
+      });
     }
     if (
       command.type === "thread.pull-request.watch" &&
@@ -5273,9 +5292,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : linked;
           const existing = links.find(visible);
           if (existing === undefined) return thread;
-          const watch =
+          let watch =
             command.type === "thread.pull-request-watch.sync"
-              ? existing.watch?.startedAt === command.startedAt
+              ? existing.watch?.startedAt === command.startedAt &&
+                (existing.watch.revision ?? 0) === (command.revision ?? 0)
                 ? syncedPullRequestWatch(existing.watch, command)
                 : existing.watch
               : !command.watching
@@ -5317,6 +5337,41 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                     remarkIds: [],
                     wakes: 0,
                   });
+          if (command.type === "thread.pull-request.watch" && command.jobId !== undefined) {
+            if (command.watching && command.job !== undefined && watch !== undefined) {
+              watch = {
+                ...watch,
+                revision: (existing.watch?.revision ?? 0) + 1,
+                allEvents: existing.watch !== undefined && existing.watch.allEvents !== false,
+                jobs: [
+                  ...(existing.watch?.jobs ?? []).filter((job) => job.id !== command.jobId),
+                  command.job,
+                ],
+                checksPending: true,
+              };
+            } else if (!command.watching && existing.watch !== undefined) {
+              const jobs = (existing.watch.jobs ?? []).filter((job) => job.id !== command.jobId);
+              watch =
+                jobs.length === 0 && existing.watch.allEvents === false
+                  ? undefined
+                  : {
+                      ...existing.watch,
+                      jobs,
+                      revision: (existing.watch.revision ?? 0) + 1,
+                    };
+            }
+          } else if (
+            command.type === "thread.pull-request.watch" &&
+            command.watching &&
+            watch?.allEvents === false
+          ) {
+            watch = {
+              ...watch,
+              allEvents: true,
+              awaitingBaseline: "all",
+              revision: (watch.revision ?? 0) + 1,
+            };
+          }
           if (watch === existing.watch && links === linked) return thread;
           const final =
             command.type === "thread.pull-request-watch.sync" && watch === undefined

@@ -1,3 +1,4 @@
+import { PullRequestJob } from "@t3tools/contracts";
 import {
   McpCapabilityUnavailableError,
   OrchestratorMcpEnvironmentTarget,
@@ -7,6 +8,7 @@ import {
   PullRequestReviewGuideRun,
   PullRequestState,
   PullRequestUnavailableError,
+  PullRequestOperationError,
   ThreadPullRequestLinkSource,
   TrimmedNonEmptyString,
   ThreadId,
@@ -135,6 +137,8 @@ export const PullRequestToolError = Schema.Union([
   PullRequestUnlinkFailedError,
   PullRequestListFailedError,
   PullRequestWatchService.PullRequestWatchFailedError,
+  PullRequestWatchService.PullRequestJobNotActiveError,
+  PullRequestOperationError,
   PullRequestUnavailableError,
   PullRequestWatchService.PullRequestNotOpenError,
   PullRequestWatchService.PullRequestWatchFromSubagentError,
@@ -200,10 +204,21 @@ export const UnlinkPullRequestsResult = Schema.Struct({
 });
 export type UnlinkPullRequestsResult = typeof UnlinkPullRequestsResult.Type;
 
+export const PullRequestWatchInput = Schema.Struct({
+  ...PullRequestTargetInput.fields,
+  jobId: Schema.optional(
+    TrimmedNonEmptyString.annotate({ description: "Exact GitLab job ID. Omit for all PR events." }),
+  ),
+});
+export type PullRequestWatchInput = typeof PullRequestWatchInput.Type;
+
 export const WatchPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
   watching: Schema.Boolean,
   wasWatching: Schema.Boolean,
+  allEvents: Schema.Boolean,
+  jobIds: Schema.Array(Schema.String),
+  job: Schema.optional(PullRequestJob),
 });
 export type WatchPullRequestResult = typeof WatchPullRequestResult.Type;
 
@@ -211,6 +226,8 @@ export const ThreadPullRequestEntry = Schema.Struct({
   ...PullRequestIdentity,
   source: ThreadPullRequestLinkSource,
   watching: Schema.Boolean,
+  allEvents: Schema.optional(Schema.Boolean),
+  jobIds: Schema.optional(Schema.Array(Schema.String)),
   state: Schema.NullOr(PullRequestState),
   title: Schema.NullOr(Schema.String),
   headBranch: Schema.NullOr(Schema.String),
@@ -326,8 +343,8 @@ const ListThreadPullRequestsTool = Tool.make("list_thread_pull_requests", {
 
 const WatchPullRequestTool = Tool.make("watch_pull_request", {
   description:
-    "Watch an open PR for this thread, linking it first if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, or conflicts. Handle old comments first. Only later ones wake you. After this call, end your turn. The watch stays on after each wake, so do not call this again on a wake. A wake is not a merge decision. Check readiness yourself.",
-  parameters: PullRequestTargetInput,
+    "Watch an open PR for this thread, linking it first if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, or conflicts. With jobId (GitLab), watch only that exact job until it finishes; registration fails unless it is active. Job watches accumulate and can coexist with the broad PR watch. If registration fails, handle the returned status or error; no new watch was added. Handle old comments first. Only later ones wake you. Register all needed watches, then end your turn. Broad PR watches stay on after each wake; do not register them again. A job watch ends when that job finishes. A wake is not a merge decision. Check readiness yourself.",
+  parameters: PullRequestWatchInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,
   dependencies: watchDependencies,
@@ -340,8 +357,9 @@ const WatchPullRequestTool = Tool.make("watch_pull_request", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromSubagents);
 
 const UnwatchPullRequestTool = Tool.make("unwatch_pull_request", {
-  description: "Stop watching a PR for this thread. It stays linked.",
-  parameters: PullRequestTargetInput,
+  description:
+    "Stop watching a PR for this thread. With jobId, stop only that job watch; omit it to stop all watches on the PR. It stays linked.",
+  parameters: PullRequestWatchInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,
   dependencies: watchDependencies,

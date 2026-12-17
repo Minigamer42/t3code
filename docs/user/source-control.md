@@ -589,6 +589,12 @@ watch already reported; unlinking the pull request clears that. Subagents cannot
 it yourself, use the row menu in the **Linked pull requests** panel. In the thread details card, a
 watched pull request shows an eye; click it to stop watching.
 
+You can also ask the agent to watch a specific GitLab job by its ID. The job must be queued or
+running when the watch starts; if it has already finished, the agent receives its status instead.
+Each job watch ends when that exact job finishes, even if a newer pipeline or retry starts.
+Several job watches can run together alongside the pull request watch. Ask the agent to stop a
+specific job watch, or stop watching the pull request to clear them all.
+
 A watched thread counts as working while the pull request still has checks running, so it stays in
 the **Working** section, including after the agent pushes a fix. Once every check has finished,
 including review bots that report as checks, the thread returns to your inbox: what happens next is

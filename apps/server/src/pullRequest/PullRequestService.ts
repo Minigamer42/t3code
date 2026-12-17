@@ -1,3 +1,4 @@
+import type { PullRequestJob } from "@t3tools/contracts";
 import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
 import { parseDiffFilePaths } from "@t3tools/source-control-core/server/diffFileRevisions";
 import * as Cache from "effect/Cache";
@@ -241,6 +242,9 @@ export class PullRequestService extends Context.Service<
     readonly preview: (
       input: PullRequestRef,
     ) => Effect.Effect<PullRequestPreview, PullRequestError>;
+    readonly job: (
+      input: PullRequestRef & { readonly jobId: string },
+    ) => Effect.Effect<PullRequestJob, PullRequestError>;
     readonly checks: (
       input: PullRequestRef,
     ) => Effect.Effect<PullRequestChecks | null, PullRequestError>;
@@ -597,6 +601,7 @@ function withRateLimitBackoff(
     ...(api.changeRequestEvents === undefined
       ? {}
       : { changeRequestEvents: api.changeRequestEvents }),
+    ...(api.getJob === undefined ? {} : { getJob: wrap("getJob", api.getJob) }),
     getChangeRequestActivity: wrap("getChangeRequestActivity", api.getChangeRequestActivity),
     ...(api.getReviewThreadComments === undefined
       ? {}
@@ -1954,6 +1959,26 @@ export const make = Effect.gen(function* () {
         );
       }),
     );
+
+  const job = Effect.fn("PullRequestService.job")(function* (
+    input: PullRequestRef & { readonly jobId: string },
+  ) {
+    const project = yield* requireProject(input);
+    if (project.api.getJob === undefined) {
+      return yield* new PullRequestOperationError({
+        operation: "job",
+        detail: "This host does not support watching individual jobs.",
+      });
+    }
+    return yield* project.api
+      .getJob({
+        cwd: project.project.workspaceRoot,
+        repository: project.repository,
+        host: project.host,
+        jobId: input.jobId,
+      })
+      .pipe(Effect.mapError(toPullRequestError("job")));
+  });
 
   const detailUncached: PullRequestService["Service"]["detail"] = (input) =>
     requireProject(input).pipe(
@@ -4056,6 +4081,7 @@ export const make = Effect.gen(function* () {
     ),
     notifyLinkedThreadsChanged,
     refreshAfterTurn,
+    job: credentialCached(job),
     detail: credentialCached(detail),
     checks: credentialCached((input) => Cache.get(checksCache, refCacheKey(input))),
     watchFingerprint: credentialCached((input) =>

@@ -1,5 +1,8 @@
 import {
   CommandId,
+  isActivePullRequestJob,
+  type PullRequestJob,
+  type PullRequestOperationError,
   ThreadId,
   type OrchestrationV2ThreadShell,
   type PullRequestUnavailableError,
@@ -32,6 +35,15 @@ export class PullRequestWatchFailedError extends Schema.TaggedError<PullRequestW
 ) {
   override get message(): string {
     return "Could not change whether the pull request is watched.";
+  }
+}
+
+export class PullRequestJobNotActiveError extends Schema.TaggedError<PullRequestJobNotActiveError>()(
+  "PullRequestJobNotActiveError",
+  { jobId: Schema.String, status: Schema.String },
+) {
+  override get message(): string {
+    return `Job ${this.jobId} is ${this.status}, so no job watch was registered. Continue from its current status.`;
   }
 }
 
@@ -69,8 +81,17 @@ export class PullRequestWatchService extends Context.Service<
       readonly threadId: ThreadId;
       readonly target: PullRequestTarget;
       readonly watching: boolean;
+      readonly jobId?: string;
     }) => Effect.Effect<
-      ResolvedTarget & { readonly watching: boolean; readonly wasWatching: boolean },
+      ResolvedTarget & {
+        readonly watching: boolean;
+        readonly wasWatching: boolean;
+        readonly job?: PullRequestJob;
+        readonly jobIds: ReadonlyArray<string>;
+        readonly allEvents: boolean;
+      },
+      | PullRequestJobNotActiveError
+      | PullRequestOperationError
       | PullRequestWatchFailedError
       | PullRequestNotOpenError
       | PullRequestWatchFromSubagentError
@@ -104,6 +125,7 @@ const make = Effect.gen(function* () {
     readonly threadId: ThreadId;
     readonly target: PullRequestTarget;
     readonly watching: boolean;
+    readonly jobId?: string;
   }) {
     const { watching } = input;
     const thread = yield* requireThread(input.threadId);
@@ -147,6 +169,13 @@ const make = Effect.gen(function* () {
           }),
         );
     }
+    const job =
+      watching && input.jobId !== undefined
+        ? yield* pullRequests.job({ projectId: thread.projectId, ...target, jobId: input.jobId })
+        : undefined;
+    if (job !== undefined && !isActivePullRequestJob(job)) {
+      return yield* new PullRequestJobNotActiveError({ jobId: job.id, status: job.status });
+    }
     const uuid = yield* random.uuidV4().pipe(Effect.orDie);
     yield* engine
       .dispatch({
@@ -157,6 +186,8 @@ const make = Effect.gen(function* () {
         repository: target.repository,
         number: target.number,
         watching,
+        ...(input.jobId === undefined ? {} : { jobId: input.jobId }),
+        ...(job === undefined ? {} : { job }),
         ...(watching ? { link: { url: target.url, source: "agent" as const } } : {}),
       })
       .pipe(
@@ -169,6 +200,10 @@ const make = Effect.gen(function* () {
     const after = yield* requireThread(thread.id);
     return {
       ...target,
+      ...(job === undefined ? {} : { job }),
+      jobIds: watchedLink(after)?.watch?.jobs?.map((job) => job.id) ?? [],
+      allEvents:
+        watchedLink(after)?.watch !== undefined && watchedLink(after)?.watch?.allEvents !== false,
       watching: watchedLink(after)?.watch !== undefined,
       wasWatching: before?.watch !== undefined,
     };
