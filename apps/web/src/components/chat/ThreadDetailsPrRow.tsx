@@ -565,7 +565,7 @@ export function ThreadDetailsPrRow({
       {...rowTooltip}
       render={
         <ThreadDetailsControl
-          render={<a href={openAriaLabel} target="_blank" rel="noopener noreferrer" />}
+          render={<a href={detail?.url ?? pr?.url} target="_blank" rel="noopener noreferrer" />}
           variant="ghost"
           size="sm"
           part={wrap ? "title" : part}

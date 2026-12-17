@@ -1247,7 +1247,7 @@ it.effect.each(["open", "merged", "settled"] as const)(
           String(input) === oldUrl
             ? new Response(null, { status: 301, headers: { location: url } })
             : new Response(null, { status: 200 }),
-        snapshot: makeSnapshot([
+        threads: [
           makeThread("redirect", {
             settledAt: mode === "settled" ? NOW : null,
             pullRequests: [
@@ -1258,7 +1258,7 @@ it.effect.each(["open", "merged", "settled"] as const)(
               }),
             ],
           }),
-        ]),
+        ],
         summary: (ref) =>
           ref.host === "git.sewobe.de"
             ? Effect.succeed(makeSummary(ref, { url }))

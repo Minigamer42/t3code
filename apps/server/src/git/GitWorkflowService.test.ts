@@ -1,5 +1,6 @@
 import * as Deferred from "effect/Deferred";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import * as GitManager from "./GitManager.ts";
 import * as CiMonitor from "../ci/CiMonitor.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";

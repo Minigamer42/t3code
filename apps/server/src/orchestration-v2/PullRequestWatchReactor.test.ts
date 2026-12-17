@@ -97,6 +97,7 @@ const layerWatchSource = (
   overrides: Partial<PullRequestWatchReactor.PullRequestWatchSource["Service"]> = {},
 ) =>
   Layer.succeed(PullRequestWatchReactor.PullRequestWatchSource, {
+    job: () => Effect.die("unused PullRequestWatchSource.job"),
     detail: () => Effect.die("unused PullRequestWatchSource.detail"),
     activity: () =>
       Effect.succeed({

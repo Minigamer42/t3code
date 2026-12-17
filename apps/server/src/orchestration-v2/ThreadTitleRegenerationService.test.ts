@@ -1,3 +1,4 @@
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -6,6 +7,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
   EnvironmentId,
+  ChatAttachmentId,
   EventId,
   MessageId,
   ProjectId,
@@ -24,7 +26,6 @@ import {
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
@@ -114,6 +115,7 @@ function makeHarness(
       layerProject,
       EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
       layerDatabase,
+      IdAllocator.layer,
     ),
     generateThreadTitle,
   };
@@ -385,6 +387,7 @@ describe("ThreadTitleRegenerationService", () => {
           const threads = yield* ThreadManagement.ThreadManagementService;
           const service = yield* ThreadTitleRegeneration.ThreadTitleRegenerationService;
           const sink = yield* EventSink.EventSinkV2;
+
           const ids = yield* IdAllocator.IdAllocatorV2;
           const outbox = yield* EffectOutbox.EffectOutboxV2;
           const threadId = yield* createThread({

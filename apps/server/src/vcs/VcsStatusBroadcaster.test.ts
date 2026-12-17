@@ -103,6 +103,8 @@ function makeTestWorkflowService(
     resolvePullRequest: () => unimplemented("resolvePullRequest"),
     preparePullRequestThread: () => unimplemented("preparePullRequestThread"),
     listRefs: () => unimplemented("listRefs"),
+    createFeatureBranch: () => Effect.die("unused createFeatureBranch"),
+    runCommitWorkflow: () => Effect.die("unused runCommitWorkflow"),
     createWorktree: () => unimplemented("createWorktree"),
     prepareWorktreeCheckout: () => unimplemented("prepareWorktreeCheckout"),
     updateWorktreeSubmodules: () => unimplemented("updateWorktreeSubmodules"),
@@ -125,6 +127,10 @@ function makeTestWorkflowService(
     createRef: () => unimplemented("createRef"),
     switchRef: () => unimplemented("switchRef"),
     renameBranch: () => unimplemented("renameBranch"),
+    withActionProgress: (_cwd, _label, action) => action(() => Effect.void),
+    subscribeWorkflowProgress: () => Stream.empty,
+    stackStatus: () => Effect.die("unused stackStatus"),
+    manageStack: () => Effect.die("unused manageStack"),
     ...overrides,
   });
 }
@@ -134,6 +140,8 @@ function makeTestGitManager(
 ): GitManager.GitManager["Service"] {
   const unimplemented = (method: string) => Effect.die(`unexpected GitManager.${method}`);
   return GitManager.GitManager.of({
+    createFeatureBranch: () => Effect.die("unused createFeatureBranch"),
+    runCommitWorkflow: () => Effect.die("unused runCommitWorkflow"),
     createWorktree: () => unimplemented("createWorktree"),
     prepareWorktreeCheckout: () => unimplemented("prepareWorktreeCheckout"),
     updateWorktreeSubmodules: () => unimplemented("updateWorktreeSubmodules"),
@@ -154,6 +162,10 @@ function makeTestGitManager(
     runStackedAction: () => unimplemented("runStackedAction"),
     createPullRequest: () => unimplemented("createPullRequest"),
     subscribePullRequestStateChanges: Effect.succeed(Stream.empty),
+    withActionProgress: (_cwd, _label, action) => action(() => Effect.void),
+    subscribeWorkflowProgress: () => Stream.empty,
+    stackStatus: () => Effect.die("unused stackStatus"),
+    manageStack: () => Effect.die("unused manageStack"),
     ...overrides,
   });
 }
