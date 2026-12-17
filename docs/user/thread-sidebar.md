@@ -39,6 +39,8 @@ Changing projects starts from that project's checkout. Files stay where they are
 - Pin or drag threads to reorder them. On mobile use **Arrange threads**. **Settings → General → Working section** moves busy threads out of Active until they finish or need you. **Boring sidebar (group by project)** disables this and manual thread ordering.
 - Enable **Settings → Labs → Thread groups** on each machine. From the thread menu choose **Add to group**, **Move to group** or **Remove from group** (long-press → **More** on mobile). Use the group menu to start a thread, edit or ungroup. Reopen a settled member to find a fully settled group. Joining an entirely snoozed group can snooze the new member too.
 
+Active groups appear below ungrouped threads, directly above the built-in sections.
+
 New threads refresh their generated title after the first agent turn completes. Manually renaming or regenerating the title cancels that automatic refresh.
 
 ### Watching threads

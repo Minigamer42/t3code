@@ -483,7 +483,7 @@ export function getThreadListOrderedSection(input: {
   return [
     ...adjacentGroupMembers(
       applyPendingThreadOrder(ordered, input.section, pending),
-      input.section !== "pinned",
+      input.section === "pinned" ? false : "last",
     ),
   ];
 }
@@ -1403,7 +1403,7 @@ export function buildThreadListItems(input: {
       ? partition.activeThreads
       : adjacentGroupMembers(
           applyPendingThreadOrder(partition.activeThreads, "active", pending),
-          true,
+          "last",
         );
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const shelves = deriveThreadListShelves({
