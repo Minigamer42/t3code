@@ -629,7 +629,13 @@ const make = Effect.gen(function* () {
       });
     }
     return yield* watches
-      .setWatching({ threadId, target: input, watching, until: input.until, ...(input.jobId === undefined ? {} : { jobId: input.jobId }) })
+      .setWatching({
+        threadId,
+        target: input,
+        watching,
+        until: input.until,
+        ...(input.jobId === undefined ? {} : { jobId: input.jobId }),
+      })
       .pipe(
         Effect.map((result) =>
           result.state !== undefined

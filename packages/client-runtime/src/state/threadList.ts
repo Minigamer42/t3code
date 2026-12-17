@@ -37,7 +37,13 @@ import {
 export const THREAD_LIST_SETTLED_INITIAL_COUNT = 10;
 export const THREAD_LIST_SETTLED_PAGE_COUNT = 25;
 
-export type ThreadListSection = "pinned" | "active" | "working" | "watching" | "snoozed" | "settled";
+export type ThreadListSection =
+  | "pinned"
+  | "active"
+  | "working"
+  | "watching"
+  | "snoozed"
+  | "settled";
 
 export type VisibleThreadListThread = Pick<
   EnvironmentThreadShell,

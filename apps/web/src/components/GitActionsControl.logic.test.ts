@@ -7,6 +7,9 @@ import { resolveAutoFeatureBranchName } from "@t3tools/shared/git";
 import { assert, describe, it } from "vite-plus/test";
 import {
   buildMenuItems,
+  type DefaultBranchConfirmableAction,
+  resolveFeatureBranchUnavailableReason,
+  resolveDefaultBranchActionDialogCopy,
   canRewriteCommitMessages,
   isDuplicatePendingThreadBranchSync,
   requiresDefaultBranchConfirmation,

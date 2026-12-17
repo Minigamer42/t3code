@@ -3,7 +3,11 @@ import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import { isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
-import { formatWorkspaceRelativePath, formatWorkspaceAbsolutePath, resolveChangedFilePaths } from "../../filePathDisplay";
+import {
+  formatWorkspaceRelativePath,
+  formatWorkspaceAbsolutePath,
+  resolveChangedFilePaths,
+} from "../../filePathDisplay";
 import type { MessageResolver } from "../../i18n/messages";
 import { type TimelineWorkEntry } from "./timelineRowContext";
 

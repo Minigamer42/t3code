@@ -686,7 +686,9 @@ function useSidebarThreads(input: {
     visibleSnoozedThreads,
     visibleWorkingThreads,
   } = shelves;
-  const visibleWatchingThreads = watchingShelfExpanded ? watchingThreads : watchingThreads.filter((thread) => threadShellKey(thread) === routeRowThreadKey);
+  const visibleWatchingThreads = watchingShelfExpanded
+    ? watchingThreads
+    : watchingThreads.filter((thread) => threadShellKey(thread) === routeRowThreadKey);
   const projectFolders =
     folderGroups === null
       ? null
@@ -1424,7 +1426,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )
       : undefined;
   const threadSearch = useThreadSearch(connectedEnvironmentIds, threadSearchQuery, {
-    ...(scopedProjectGroups.length === 0
+    ...(scopedProjectKeys === null
       ? {}
       : { projectIdsByEnvironment: groupProjectIdsByEnvironment(scopedProjectRefs) }),
     ...(searchEnvironmentLabels === undefined
@@ -4548,21 +4550,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           break;
-                          case "watching-header":
-                            items.push(
-                              <SidebarSectionHeader
-                                key="watching-shelf-header"
-                                marker="watching-header"
-                                className={cn(workingThreads.length === 0 && "mt-auto")}
-                                label="Watching"
-                                count={watchingThreads.length}
-                                toggle={{
-                                  expanded: watchingShelfExpanded,
-                                  onToggle: toggleWatchingShelf,
-                                }}
-                              />,
-                            );
-                            break;
+                        case "watching-header":
+                          items.push(
+                            <SidebarSectionHeader
+                              key="watching-shelf-header"
+                              marker="watching-header"
+                              className={cn(workingThreads.length === 0 && "mt-auto")}
+                              label="Watching"
+                              count={watchingThreads.length}
+                              toggle={{
+                                expanded: watchingShelfExpanded,
+                                onToggle: toggleWatchingShelf,
+                              }}
+                            />,
+                          );
+                          break;
                         case "snoozed-header":
                           items.push(
                             <SidebarSectionHeader

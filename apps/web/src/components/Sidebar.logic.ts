@@ -600,7 +600,8 @@ export function planSidebarThreadDrop(input: {
   } = input;
   // An unpinned member of a pinned group has a section other than its row's. Without this, a
   // drop back on its own place would pin it.
-  if (activeSection === "watching" || activeSection === "working" || target.stays) return { kind: "none" };
+  if (activeSection === "watching" || activeSection === "working" || target.stays)
+    return { kind: "none" };
   if (input.supportsSettlement === false && (target.section === "settled" || activeSettled)) {
     return { kind: "none" };
   }

@@ -95,7 +95,12 @@ export const linkCreatedPullRequest: <E>(input: {
       key = createdPullRequestKey(input.result, identity);
     }
     if (key === null) return;
-    if (thread.value.pullRequests?.some((link) => threadPullRequestKeyOf(link) === threadPullRequestKeyOf(key))) return;
+    if (
+      thread.value.pullRequests?.some(
+        (link) => threadPullRequestKeyOf(link) === threadPullRequestKeyOf(key),
+      )
+    )
+      return;
     const commandId = yield* input.commandId;
     yield* engine
       .dispatch({
@@ -130,7 +135,7 @@ export const linkStackPullRequests = Effect.fn("linkStackPullRequests")(
     const engine = yield* Orchestrator.OrchestratorV2;
     const projects = yield* ProjectStore.ProjectStoreV2;
     const snapshot = yield* engine.getPullRequestSnapshot(
-      input.threadId === undefined ? { unsettledOnly: true } : { threadId: input.threadId },
+      input.threadId === undefined ? { settled: "none" } : { threadId: input.threadId },
     );
     const branches = new Set(input.stack.layers.map((layer) => layer.branch));
     for (const thread of snapshot.threads) {

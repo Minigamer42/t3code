@@ -12594,8 +12594,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                       visibility: row.visibility,
                       sourceThreadId: row.sourceThreadId,
                       sourceItemId: row.sourceItemId,
-                      ...(row.item.runStatus === "completed" || row.item.runStatus === "failed" || row.item.runStatus === "interrupted" || row.item.runStatus === "cancelled"
-                        ? { runStatus: row.item.runStatus, runProviderThreadId: row.item.runProviderThreadId }
+                      ...(row.item.runStatus === "completed" ||
+                      row.item.runStatus === "failed" ||
+                      row.item.runStatus === "interrupted" ||
+                      row.item.runStatus === "cancelled"
+                        ? {
+                            runStatus: row.item.runStatus,
+                            runProviderThreadId: row.item.runProviderThreadId,
+                          }
                         : {}),
 
                       item: projectTurnItemForWire(

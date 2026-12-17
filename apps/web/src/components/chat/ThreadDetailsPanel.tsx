@@ -243,8 +243,17 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           workspace: show.workspace ? (
             <>
-              {!props.draftId ? <ThreadWorkspaceControl environmentId={props.environmentId} threadId={props.threadId} /> : null}
-              <BranchToolbar {...runContextProps} panelSection="workspace" machineRowHidden={!show.environment} />
+              {!props.draftId ? (
+                <ThreadWorkspaceControl
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                />
+              ) : null}
+              <BranchToolbar
+                {...runContextProps}
+                panelSection="workspace"
+                machineRowHidden={!show.environment}
+              />
             </>
           ) : null,
           openIn: show.openIn ? (

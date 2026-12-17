@@ -197,7 +197,10 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       : null,
   );
   const busy = gitOperationLabel !== null || workflowQuery.data?.state === "running";
-  const progress = useGitActionProgress({ environmentId, cwd: selectedThreadCwd }, { environmentId, threadId });
+  const progress = useGitActionProgress(
+    { environmentId, cwd: selectedThreadCwd },
+    { environmentId, threadId },
+  );
   const hasPrimaryRemote = gitStatus.data?.hasPrimaryRemote ?? false;
   const isDefaultRef = gitStatus.data?.isDefaultRef ?? false;
 

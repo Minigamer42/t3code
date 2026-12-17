@@ -5821,7 +5821,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         entries.some(
           ({ entry, link }) =>
             link?.watch?.startedAt !== entry.startedAt ||
-            (entry.watch !== null && entry.pushedAtBefore !== link.watch.pushedAt) || (link.watch.revision ?? 0) !== (entry.revision ?? 0),
+            (entry.watch !== null && entry.pushedAtBefore !== link.watch.pushedAt) ||
+            (link.watch.revision ?? 0) !== (entry.revision ?? 0),
         ) ||
         (wake && (inactive || raced)) ||
         // One wake cannot drop the news of just some of its pull requests; the sender splits it.

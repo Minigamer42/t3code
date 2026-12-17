@@ -45,10 +45,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
@@ -395,7 +393,6 @@ const make = Effect.gen(function* () {
   const taskFolders = yield* TaskFolders.TaskFolders;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
   // A project-folder launch that names no branch records the folder's checkout, as the composer does.
   const launchBranch = (strategy: ThreadLaunchWorkspaceStrategy, workspaceRoot: string) =>
     strategy.type === "root" && strategy.branch === undefined
@@ -1075,7 +1072,9 @@ const make = Effect.gen(function* () {
                     cwd: project.workspaceRoot,
                     refName: startRef,
                     ...(reuseBaseBranch ? {} : { newRefName: branch!, baseRefName }),
-                    ...(input.workspaceStrategy.worktreeName === undefined ? {} : { worktreeName: input.workspaceStrategy.worktreeName }),
+                    ...(input.workspaceStrategy.worktreeName === undefined
+                      ? {}
+                      : { worktreeName: input.workspaceStrategy.worktreeName }),
                     path: null,
                   },
                   { progress, preparedCheckout },

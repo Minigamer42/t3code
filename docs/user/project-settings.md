@@ -25,7 +25,6 @@ collapse into an expandable history entry and do not create completion alerts.
 The exact final response controls this, even if earlier tool calls failed or files
 changed. This also works for ordinary turns. Active turns stay visible.
 
-
 ## Keep the default branch current
 
 Enable **Settings → Source control & issues → Automatically pull** for clean default branches with an upstream. Local changes or commits block the fast-forward.

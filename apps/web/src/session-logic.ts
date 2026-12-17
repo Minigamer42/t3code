@@ -545,7 +545,11 @@ function projectedWorkEntryBase(
   }
 }
 
-function projectedWorkEntry(row: OrchestrationV2ProjectedTurnItem, resolve: MessageResolver, locale?: string): WorkLogEntry {
+function projectedWorkEntry(
+  row: OrchestrationV2ProjectedTurnItem,
+  resolve: MessageResolver,
+  locale?: string,
+): WorkLogEntry {
   const entry = projectedWorkEntryBase(row, resolve, locale);
   const presentation = turnItemToolActivityPresentation(row.item);
   return presentation === undefined

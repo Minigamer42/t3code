@@ -341,7 +341,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const listedThreadGroups = readListedThreadGroups(launchingThreads);
   const {
     projectFolders,
-    watchingShelfExpanded,    scopeByKey: folderScopeByKey,
+    scopeByKey: folderScopeByKey,
     preferredProjectKey: preferredFolderProjectKey,
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
@@ -400,6 +400,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
+    watchingShelfExpanded,
     threads: launchingThreads,
     pendingTasks,
     environmentId: options.selectedEnvironmentId,
@@ -773,7 +774,15 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       case "list-watching-shelf":
-        return <ThreadListWatchingShelfHeader count={item.count} disabled={item.disabled} expanded={item.expanded} onToggle={toggleWatchingShelf} pane="sidebar" />;
+        return (
+          <ThreadListWatchingShelfHeader
+            count={item.count}
+            disabled={item.disabled}
+            expanded={item.expanded}
+            onToggle={toggleWatchingShelf}
+            pane="sidebar"
+          />
+        );
       case "list-snoozed-shelf":
         return (
           <ThreadListSnoozedShelfHeader
