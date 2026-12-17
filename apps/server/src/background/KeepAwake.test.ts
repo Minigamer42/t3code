@@ -1,4 +1,6 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -32,5 +34,24 @@ describe("KeepAwake.holdWhileWanted", () => {
       expect(yield* Queue.take(transitions)).toBe("released");
       expect(yield* Queue.size(transitions)).toBe(0);
     }),
+  );
+});
+
+describe("KeepAwake.holdInhibitor", () => {
+  it.live("preserves the exit code and bounded stderr when the inhibitor exits", () =>
+    Effect.gen(function* () {
+      const error = yield* KeepAwake.holdInhibitor({
+        command: process.execPath,
+        args: [
+          "-e",
+          "process.stderr.write('x'.repeat(100_000) + '\\nFailed to inhibit: Access denied\\n', () => process.exit(1))",
+        ],
+      }).pipe(Effect.flip);
+      expect(error).toMatchObject({ _tag: "KeepAwakeInhibitorExited", exitCode: 1 });
+      expect(String(error)).toContain("exited with code 1");
+      const rendered = Cause.pretty(Cause.fail(error));
+      expect(rendered).toContain("Failed to inhibit: Access denied");
+      expect(rendered.length).toBeLessThan(10_000);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

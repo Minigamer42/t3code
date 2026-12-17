@@ -91,8 +91,55 @@ const retryWithBackoff =
 
 class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExited>()(
   "KeepAwakeInhibitorExited",
-  { exitCode: Schema.Number },
-) {}
+  {
+    command: Schema.String,
+    exitCode: Schema.Number,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return `${this.command} exited with code ${this.exitCode}; sleep prevention is unavailable.`;
+  }
+}
+
+export const holdInhibitor = Effect.fn("KeepAwake.holdInhibitor")(function* (command: {
+  readonly command: string;
+  readonly args: ReadonlyArray<string>;
+}) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const child = yield* spawner.spawn(
+    ChildProcess.make(command.command, command.args, {
+      detached: false,
+      shell: false,
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "pipe",
+    }),
+  );
+  const metadata = { command: command.command, pid: Number(child.pid) };
+  yield* Effect.logInfo("keep-awake inhibitor process started", metadata);
+  yield* Effect.addFinalizer(() =>
+    Effect.logInfo("keep-awake inhibitor process stopped", metadata),
+  );
+  const [exitCode, stderr] = yield* Effect.all(
+    [
+      child.exitCode,
+      child.stderr.pipe(
+        Stream.decodeText(),
+        Stream.runFold(
+          () => "",
+          (tail, text) => (tail + text).slice(-2_000),
+        ),
+      ),
+    ],
+    { concurrency: "unbounded" },
+  );
+  return yield* new KeepAwakeInhibitorExited({
+    command: command.command,
+    exitCode: Number(exitCode),
+    ...(stderr.trim() ? { cause: new Error(stderr.trim()) } : {}),
+  });
+}, Effect.scoped);
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -153,31 +200,9 @@ export const layer = Layer.effectDiscard(
       }),
     );
 
-    const holdOnce = spawner
-      .spawn(
-        ChildProcess.make(command.command, command.args, {
-          detached: false,
-          shell: false,
-          stdin: "ignore",
-          stdout: "ignore",
-          stderr: "ignore",
-        }),
-      )
-      .pipe(
-        Effect.tap((child) =>
-          Effect.logInfo("keep-awake holding sleep inhibitor", { pid: Number(child.pid) }),
-        ),
-        Effect.tap(() =>
-          Effect.addFinalizer(() => Effect.logInfo("keep-awake released sleep inhibitor")),
-        ),
-        Effect.flatMap((child) => child.exitCode),
-        Effect.flatMap((exitCode) =>
-          Effect.fail(new KeepAwakeInhibitorExited({ exitCode: Number(exitCode) })),
-        ),
-        Effect.scoped,
-      );
-    const hold = holdOnce.pipe(
-      retryWithBackoff("keep-awake sleep inhibitor stopped"),
+    const hold = holdInhibitor(command).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      retryWithBackoff("keep-awake sleep prevention failed; retrying"),
       Effect.ignore,
     );
 
