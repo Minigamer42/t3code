@@ -461,7 +461,7 @@ export function evaluatePullRequestWatch(
   });
   let reportedPreMergeFailures = watch.reportedPreMergeFailures;
   const actionable = fresh.filter(
-    (remark) => !isRoutineBotUpdate(remark, watch.reportedPreMergeFailures),
+    (remark) => !isRoutineBotUpdate(remark, watch.reportedPreMergeFailures) && !isReviewStartNotice(remark.body),
   );
   for (const remark of actionable) {
     if (remark.kind !== "issue-comment" || botLogin(remark) !== "coderabbitai") continue;
@@ -643,6 +643,14 @@ function withoutMarkup(body: string): string {
   }
   if (prose.length > 0) parts.push(withoutTags(prose.join("\n")));
   return parts.join("\n");
+}
+
+function isReviewStartNotice(body: string): boolean {
+  const text = withoutMarkup(body).replaceAll(/\s+/g, " ").trim();
+  // Match the whole notice so an edit that adds findings still wakes the agent.
+  return /^✅ Codex mit ChatGPT has started\. You can view progress (?:here|\[here\]\(https?:\/\/[^\s)]+\))\s*\.$/.test(
+    text,
+  );
 }
 
 function snippet(body: string): string {
