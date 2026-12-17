@@ -1,3 +1,4 @@
+import { ServerSourceRebuildResult } from "@t3tools/contracts/server";
 import { McpServerName } from "@t3tools/contracts/agentTools";
 import { ProjectId, SecretRef, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
@@ -15,6 +16,7 @@ import {
 import * as Schema from "effect/Schema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
+import * as SourceRebuild from "../../../cloud/SourceRebuild.ts";
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
@@ -99,6 +101,14 @@ const EnvironmentPreferencesTool = Tool.make("t3_environment_preferences_update"
   }),
   success: Schema.Struct(PreferenceFields),
 }).annotate(Tool.Destructive, true);
+const EnvironmentRebuildTool = Tool.make("t3_environment_rebuild", {
+  ...shared,
+  dependencies: [...shared.dependencies, SourceRebuild.SourceRebuild],
+  description:
+    "Rebuild and restart a source-installed production server (Linux/systemd). Only when the user asks to deploy their fork. Builds the current checkout; does not pull. The independent job survives this server and agent exiting. Waits for the build: failure leaves the server running and returns the log path. Success means the build passed and restart follows in five seconds. Call last, then end the turn. Read returned status/log files after reconnecting. Release and desktop installs use the existing updater. Full-access/default caller only.",
+  parameters: Schema.Struct({ environmentId: OrchestratorMcpEnvironmentTarget }),
+  success: ServerSourceRebuildResult,
+}).annotate(Tool.Destructive, true);
 // A secret is never a plain value: settings.json holds plain values as written.
 const McpValueRead = Schema.Union([Schema.String, Schema.Struct({ stored: Schema.Boolean })]);
 const McpValueWrite = Schema.Union([
@@ -156,6 +166,7 @@ const McpServerUpdateTool = Tool.make("t3_mcp_server_update", {
 }).annotate(Tool.Destructive, true);
 export const EnvironmentToolkit = Toolkit.make(
   EnvironmentReadTool,
+  EnvironmentRebuildTool,
   EnvironmentPreferencesTool,
   McpServersReadTool,
   McpServerUpdateTool,
