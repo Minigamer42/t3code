@@ -51565,5 +51565,38 @@
       "machine"
     ],
     " zakończone. Ponowne uruchamianie serwera…"
-  ]
+  ],
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " lokalnych, ",
+    [
+      "behindCount"
+    ],
+    " upstream"
+  ],
+  "50c06833a23aaba7": "Wymuszony push przepisuje zdalną historię tych gałęzi. Zabezpieczenie lease uniemożliwia push, jeśli zdalna gałąź zmieniła się od ostatniego pobrania przez to środowisko.",
+  "f99c4ebfe1ec1793": "Historie lokalne i upstream są rozbieżne, więc zwykły push nie może zaktualizować tych gałęzi.",
+  "9a47eb394984f1cf": "Wymusić push z lease?",
+  "2bc0600fee04734f": "Ostrzeżenie: gałąź domyślna",
+  "6b4b30d1663ca29e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " lokalnych,",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " zdalnych"
+  ],
+  "0a95d6bdb72d3ba4": "Commit i wymuszony push z lease",
+  "59f69aa8e21840be": "Wymuś push z lease"
 }

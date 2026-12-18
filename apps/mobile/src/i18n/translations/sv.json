@@ -28557,5 +28557,21 @@
   "8a703b8a93e89acc": "Commit",
   "054bbd9ebfbd513d": "Commit dialog…",
   "54316810152fb707": "Tvinga push med lease?",
-  "59f69aa8e21840be": "Tvinga push med lease"
+  "59f69aa8e21840be": "Tvinga push med lease",
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " lokala, ",
+    [
+      "behindCount"
+    ],
+    " uppströms"
+  ],
+  "50c06833a23aaba7": "Tvingad push skriver om fjärrhistoriken för dessa grenar. Lease-skyddet förhindrar push om en fjärrgren har ändrats sedan den här miljön senast hämtade den.",
+  "0a95d6bdb72d3ba4": "Commit och tvingad push med lease"
 }

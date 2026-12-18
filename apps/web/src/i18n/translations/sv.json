@@ -43260,5 +43260,38 @@
       "machine"
     ],
     ". Startar om servern…"
-  ]
+  ],
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " lokala, ",
+    [
+      "behindCount"
+    ],
+    " uppströms"
+  ],
+  "50c06833a23aaba7": "Tvingad push skriver om fjärrhistoriken för dessa grenar. Lease-skyddet förhindrar push om en fjärrgren har ändrats sedan den här miljön senast hämtade den.",
+  "f99c4ebfe1ec1793": "Den lokala historiken och uppströmshistoriken har gått isär, så en vanlig push kan inte uppdatera dessa grenar.",
+  "9a47eb394984f1cf": "Tvinga push med lease?",
+  "2bc0600fee04734f": "Varning: standardgren",
+  "6b4b30d1663ca29e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " lokala,",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " uppströms"
+  ],
+  "0a95d6bdb72d3ba4": "Commit och tvingad push med lease",
+  "59f69aa8e21840be": "Tvinga push med lease"
 }

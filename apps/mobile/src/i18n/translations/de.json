@@ -28470,5 +28470,21 @@
   "8a703b8a93e89acc": "Commit",
   "054bbd9ebfbd513d": "Commit dialog…",
   "54316810152fb707": "Force-Push mit Lease?",
-  "59f69aa8e21840be": "Force-Push mit Lease"
+  "59f69aa8e21840be": "Force-Push mit Lease",
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " lokal, ",
+    [
+      "behindCount"
+    ],
+    " upstream"
+  ],
+  "50c06833a23aaba7": "Force-Push überschreibt den Remote-Verlauf dieser Branches. Die Lease verhindert den Push, wenn sich ein Remote-Branch seit dem letzten Abruf durch diese Umgebung geändert hat.",
+  "0a95d6bdb72d3ba4": "Commit & Force-Push mit Lease"
 }

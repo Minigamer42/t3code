@@ -43343,5 +43343,38 @@
       "machine"
     ],
     ". Restarting server…"
-  ]
+  ],
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " local, ",
+    [
+      "behindCount"
+    ],
+    " upstream"
+  ],
+  "50c06833a23aaba7": "Force pushing rewrites remote history for these branches. The lease prevents the push if a remote branch changed since this environment last fetched it.",
+  "f99c4ebfe1ec1793": "The local and upstream histories have diverged, so a regular push cannot update these branches.",
+  "9a47eb394984f1cf": "Force push with lease?",
+  "2bc0600fee04734f": "Warning: default branch",
+  "6b4b30d1663ca29e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " local, ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ",
+    "upstream"
+  ],
+  "0a95d6bdb72d3ba4": "Commit & force push with lease",
+  "59f69aa8e21840be": "Force push with lease"
 }

@@ -28666,5 +28666,21 @@
   "8a703b8a93e89acc": "Commit",
   "054bbd9ebfbd513d": "Commit dialog…",
   "54316810152fb707": "¿Push forzado con lease?",
-  "59f69aa8e21840be": "Push forzado con lease"
+  "59f69aa8e21840be": "Push forzado con lease",
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " locales, ",
+    [
+      "behindCount"
+    ],
+    " en upstream"
+  ],
+  "50c06833a23aaba7": "El push forzado reescribe el historial remoto de estas ramas. La protección lease impide el push si alguna rama remota ha cambiado desde la última vez que este entorno la obtuvo.",
+  "0a95d6bdb72d3ba4": "Commit y push forzado con lease"
 }

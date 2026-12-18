@@ -43439,5 +43439,38 @@
       "machine"
     ],
     ". Reiniciando el servidor…"
-  ]
+  ],
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " locales, ",
+    [
+      "behindCount"
+    ],
+    " en upstream"
+  ],
+  "50c06833a23aaba7": "El push forzado reescribe el historial remoto de estas ramas. La protección lease impide el push si alguna rama remota ha cambiado desde la última vez que este entorno la obtuvo.",
+  "f99c4ebfe1ec1793": "Los historiales locales y de upstream han divergido, por lo que un push normal no puede actualizar estas ramas.",
+  "9a47eb394984f1cf": "¿Push forzado con lease?",
+  "2bc0600fee04734f": "Advertencia: rama predeterminada",
+  "6b4b30d1663ca29e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " locales,",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " remotos"
+  ],
+  "0a95d6bdb72d3ba4": "Commit y push forzado con lease",
+  "59f69aa8e21840be": "Push forzado con lease"
 }

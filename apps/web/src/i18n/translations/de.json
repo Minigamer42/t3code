@@ -43234,5 +43234,38 @@
       "machine"
     ],
     " erfolgreich. Server wird neu gestartet…"
-  ]
+  ],
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " lokal, ",
+    [
+      "behindCount"
+    ],
+    " upstream"
+  ],
+  "50c06833a23aaba7": "Force-Push überschreibt den Remote-Verlauf dieser Branches. Die Lease verhindert den Push, wenn sich ein Remote-Branch seit dem letzten Abruf durch diese Umgebung geändert hat.",
+  "f99c4ebfe1ec1793": "Die lokalen und die Upstream-Verläufe sind auseinandergegangen. Ein normaler Push kann diese Branches daher nicht aktualisieren.",
+  "9a47eb394984f1cf": "Force-Push mit Lease?",
+  "2bc0600fee04734f": "Warnung: Standardbranch",
+  "6b4b30d1663ca29e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " lokal,",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " im Upstream"
+  ],
+  "0a95d6bdb72d3ba4": "Commit & Force-Push mit Lease",
+  "59f69aa8e21840be": "Force-Push mit Lease"
 }

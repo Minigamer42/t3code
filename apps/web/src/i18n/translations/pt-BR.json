@@ -43371,5 +43371,38 @@
       "machine"
     ],
     ". Reiniciando o servidor…"
-  ]
+  ],
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " locais, ",
+    [
+      "behindCount"
+    ],
+    " no upstream"
+  ],
+  "50c06833a23aaba7": "O push forçado reescreve o histórico remoto destas branches. A proteção lease impede o push se uma branch remota mudou desde a última busca feita por este ambiente.",
+  "f99c4ebfe1ec1793": "Os históricos locais e do upstream divergiram, então um push normal não pode atualizar estas branches.",
+  "9a47eb394984f1cf": "Forçar push com lease?",
+  "2bc0600fee04734f": "Aviso: branch padrão",
+  "6b4b30d1663ca29e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " locais,",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " remotos"
+  ],
+  "0a95d6bdb72d3ba4": "Commit e push forçado com lease",
+  "59f69aa8e21840be": "Forçar push com lease"
 }

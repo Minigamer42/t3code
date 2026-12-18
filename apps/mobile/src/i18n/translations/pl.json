@@ -34648,5 +34648,21 @@
   "8a703b8a93e89acc": "Commit",
   "054bbd9ebfbd513d": "Commit dialog…",
   "54316810152fb707": "Wymusić push z lease?",
-  "59f69aa8e21840be": "Wymuś push z lease"
+  "59f69aa8e21840be": "Wymuś push z lease",
+  "92f54342e3fe30bd": [
+    [
+      "branch"
+    ],
+    ": ",
+    [
+      "aheadCount"
+    ],
+    " lokalnych, ",
+    [
+      "behindCount"
+    ],
+    " upstream"
+  ],
+  "50c06833a23aaba7": "Wymuszony push przepisuje zdalną historię tych gałęzi. Zabezpieczenie lease uniemożliwia push, jeśli zdalna gałąź zmieniła się od ostatniego pobrania przez to środowisko.",
+  "0a95d6bdb72d3ba4": "Commit i wymuszony push z lease"
 }
