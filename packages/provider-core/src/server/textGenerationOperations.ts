@@ -10,6 +10,7 @@ import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
+  buildTurnCompletionPrompt,
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildCommitPlanPrompt,
@@ -272,6 +273,15 @@ export function fromRunner(
   });
 
   return {
+    assessTurnCompletion: Effect.fn(`${name}.assessTurnCompletion`)(function* (input) {
+      return yield* run({
+        operation: "assessTurnCompletion",
+        cwd: input.cwd,
+        modelSelection: input.modelSelection,
+        responseTimeout: "30 seconds",
+        ...buildTurnCompletionPrompt(input.context),
+      });
+    }),
     generateCommitMessage,
     generateCommitPlan,
     generatePrContent,

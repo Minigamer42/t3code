@@ -28682,5 +28682,10 @@
     " en upstream"
   ],
   "50c06833a23aaba7": "El push forzado reescribe el historial remoto de estas ramas. La protección lease impide el push si alguna rama remota ha cambiado desde la última vez que este entorno la obtuvo.",
-  "0a95d6bdb72d3ba4": "Commit y push forzado con lease"
+  "0a95d6bdb72d3ba4": "Commit y push forzado con lease",
+  "392f869d06d63a40": "Continuación automática",
+  "74d103cb29a21568": "Continuar el trabajo pendiente",
+  "c39b07128deddc6f": "Usa el modelo de generación de texto para detectar interrupciones prematuras y continuar el trabajo pendiente. Activado de forma predeterminada.",
+  "561f46a786c04672": "Límite de continuación automática",
+  "f322d6457e61877f": "Crear una rama de función en la referencia principal"
 }

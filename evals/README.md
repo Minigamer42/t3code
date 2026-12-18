@@ -15,6 +15,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [test-signal](test-signal/)               | Whether a cheap model running the test-signal check flags low-signal tests.                          |
 | [workflow-authoring](workflow-authoring/) | Whether a model writes a working workflow file from the `t3-workflows` skill alone.                  |
 | [commit-workflow](commit-workflow/) | Whether commit planning partitions changes, honors writing instructions, and leaves Git operations to T3. |
+| [turn-completion](turn-completion/) | Whether completion assessment continues unfinished work while leaving answers, blockers and waits alone. |
 
 ## Run an eval
 

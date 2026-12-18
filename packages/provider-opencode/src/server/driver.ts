@@ -2,6 +2,7 @@ import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/sna
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
@@ -218,6 +219,25 @@ function selectOpenCodeRuntimeTextGeneration(
   v2: ProviderTextGeneration,
 ): ProviderTextGeneration {
   return {
+    assessTurnCompletion: (input) =>
+      byOpenCodeRuntime(resolve, {
+        v1:
+          v1.assessTurnCompletion?.(input) ??
+          Effect.fail(
+            new TextGenerationError({
+              operation: "assessTurnCompletion",
+              detail: "This runtime cannot assess turn completion.",
+            }),
+          ),
+        v2:
+          v2.assessTurnCompletion?.(input) ??
+          Effect.fail(
+            new TextGenerationError({
+              operation: "assessTurnCompletion",
+              detail: "This runtime cannot assess turn completion.",
+            }),
+          ),
+      }),
     generateCommitMessage: (input) =>
       byOpenCodeRuntime(resolve, {
         v1: v1.generateCommitMessage(input),

@@ -28486,5 +28486,10 @@
     " upstream"
   ],
   "50c06833a23aaba7": "Force-Push überschreibt den Remote-Verlauf dieser Branches. Die Lease verhindert den Push, wenn sich ein Remote-Branch seit dem letzten Abruf durch diese Umgebung geändert hat.",
-  "0a95d6bdb72d3ba4": "Commit & Force-Push mit Lease"
+  "0a95d6bdb72d3ba4": "Commit & Force-Push mit Lease",
+  "392f869d06d63a40": "Automatische Fortsetzung",
+  "74d103cb29a21568": "Unfertige Arbeit fortsetzen",
+  "c39b07128deddc6f": "Das Textgenerierungsmodell erkennt vorzeitige Abbrüche und setzt unfertige Arbeit fort. Standardmäßig aktiviert.",
+  "561f46a786c04672": "Automatisches Fortsetzungslimit",
+  "f322d6457e61877f": "Feature-Branch auf dem Haupt-Ref erstellen"
 }

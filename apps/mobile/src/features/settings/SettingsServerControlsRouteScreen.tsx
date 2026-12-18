@@ -1,5 +1,6 @@
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
+import { NumberField } from "../../components/ui/NumberField";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
@@ -85,8 +86,6 @@ import {
   projectToolApprovals,
   revokeToolApprovalWrites,
 } from "@t3tools/client-runtime/state/shared-settings";
-import { isSourceControlProviderOffered } from "@t3tools/client-runtime/operations/projects";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
@@ -103,6 +102,8 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "defaultThreadEnvMode",
     "defaultRuntimeMode",
     "responseStreamingMode",
+    "automaticContinuationEnabled",
+    "automaticContinuationMaxRetries",
     "enableAgentBrowserAccess",
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
@@ -575,6 +576,23 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     state={switchState("enableAgentBrowserAccess")}
                     saving={false}
                     onChange={(value) => write({ enableAgentBrowserAccess: value })}
+                  />
+                </SettingsSection>
+                <SettingsSection title={gt`Automatic continuation`}>
+                  <SettingSwitch page={settingsPage} setting="automaticContinuationEnabled"
+                    icon="arrow.clockwise"
+                    label={gt`Continue unfinished work`}
+                    description={gt`Use the text generation model to detect premature stops and continue unfinished work. Enabled by default.`}
+                  />
+                </SettingsSection>
+                <SettingsSection title={gt`Automatic continuation limit`}>
+                  <NumberField
+                    label={gt`Automatic continuation limit`}
+                    min={0}
+                    max={Number.MAX_SAFE_INTEGER - 1}
+                    value={uniform("automaticContinuationMaxRetries") ?? 2}
+                    disabled={disabledFor("automaticContinuationMaxRetries")}
+                    onValueChange={(value) => write({ automaticContinuationMaxRetries: value })}
                   />
                 </SettingsSection>
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />

@@ -28652,5 +28652,10 @@
     " no upstream"
   ],
   "50c06833a23aaba7": "O push forçado reescreve o histórico remoto destas branches. A proteção lease impede o push se uma branch remota mudou desde a última busca feita por este ambiente.",
-  "0a95d6bdb72d3ba4": "Commit e push forçado com lease"
+  "0a95d6bdb72d3ba4": "Commit e push forçado com lease",
+  "392f869d06d63a40": "Continuação automática",
+  "74d103cb29a21568": "Continuar o trabalho inacabado",
+  "c39b07128deddc6f": "Use o modelo de geração de texto para detectar paradas prematuras e continuar o trabalho inacabado. Ativado por padrão.",
+  "561f46a786c04672": "Limite de continuação automática",
+  "f322d6457e61877f": "Criar uma branch de funcionalidade na referência principal"
 }

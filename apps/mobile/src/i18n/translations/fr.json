@@ -28499,5 +28499,10 @@
     " en amont"
   ],
   "50c06833a23aaba7": "Le push forcé réécrit l’historique distant de ces branches. La protection lease empêche le push si une branche distante a changé depuis sa dernière récupération par cet environnement.",
-  "0a95d6bdb72d3ba4": "Commit et push forcé avec lease"
+  "0a95d6bdb72d3ba4": "Commit et push forcé avec lease",
+  "392f869d06d63a40": "Reprise automatique",
+  "74d103cb29a21568": "Continuer le travail inachevé",
+  "c39b07128deddc6f": "Utilise le modèle de génération de texte pour détecter les arrêts prématurés et reprendre le travail inachevé. Activé par défaut.",
+  "561f46a786c04672": "Limite de reprise automatique",
+  "f322d6457e61877f": "Créer une branche de fonctionnalité sur la référence principale"
 }

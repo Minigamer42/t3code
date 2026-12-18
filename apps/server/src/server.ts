@@ -1,3 +1,4 @@
+import * as AutomaticContinuationService from "./orchestration-v2/AutomaticContinuationService.ts";
 import * as CiFailureReactor from "./ci/CiFailureReactor.ts";
 import * as SourceControlMcpService from "./mcp/SourceControlMcpService.ts";
 import * as GenerationSpeedHistory from "./usage/GenerationSpeedHistory.ts";
@@ -885,6 +886,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
   OrchestrationMilestones.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* AutomaticContinuationService.AutomaticContinuationService).start();
+    }),
+  ).pipe(Layer.provide(AutomaticContinuationService.layer), Layer.provide(ProjectionStoreV2.layer)),
   ProviderUsageLimitsIngestion.layer,
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,

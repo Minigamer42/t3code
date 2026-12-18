@@ -34664,5 +34664,10 @@
     " upstream"
   ],
   "50c06833a23aaba7": "Wymuszony push przepisuje zdalną historię tych gałęzi. Zabezpieczenie lease uniemożliwia push, jeśli zdalna gałąź zmieniła się od ostatniego pobrania przez to środowisko.",
-  "0a95d6bdb72d3ba4": "Commit i wymuszony push z lease"
+  "0a95d6bdb72d3ba4": "Commit i wymuszony push z lease",
+  "392f869d06d63a40": "Automatyczna kontynuacja",
+  "74d103cb29a21568": "Kontynuuj niedokończoną pracę",
+  "c39b07128deddc6f": "Użyj modelu generowania tekstu, aby wykrywać przedwczesne zatrzymania i kontynuować niedokończoną pracę. Domyślnie włączone.",
+  "561f46a786c04672": "Limit automatycznej kontynuacji",
+  "f322d6457e61877f": "Utwórz gałąź funkcji na głównej referencji"
 }

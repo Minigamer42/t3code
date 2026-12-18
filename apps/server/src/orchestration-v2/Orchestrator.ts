@@ -1,4 +1,5 @@
 import { graphemeSegmenter } from "@t3tools/shared/graphemes";
+import { canAutomaticallyContinue } from "./automaticContinuation.ts";
 
 import { isActivePullRequestJob } from "@t3tools/contracts/pullRequest";
 import {
@@ -9623,6 +9624,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   ) {
     yield* ensureWithinTurnInputLimit(command, command.text);
     const keepRunIds = [
+      command.automaticContinuationOfRunId,
       command.manualContinuationOfRunId,
       command.restartContinuationOfRunId,
       command.usageLimitContinuationOfRunId,
@@ -9657,6 +9659,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const askingProviderThreadId = askingSession?.id;
     const launchNotice = isLaunchCompletion(command);
     let stoppedFollowUp = false;
+    if (command.automaticContinuationOfRunId !== undefined) {
+      const shell = yield* projectionStore
+        .getThreadShell(command.threadId)
+        .pipe(mapDispatchError(command));
+      if (
+        shell === null ||
+        !canAutomaticallyContinue(shell, command.automaticContinuationOfRunId) ||
+        (yield* stopReachedRun(command, command.threadId, command.automaticContinuationOfRunId))
+      )
+        return;
+    }
     if (command.steerFollowUpOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
       stoppedFollowUp =
@@ -21454,6 +21467,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           // A pending restart may already have a stop marker from another command.
           pendingRestartStop !== undefined ||
           isUnobservedAcknowledgement(command) ||
+          (command.type === "message.dispatch" &&
+            command.automaticContinuationOfRunId !== undefined) ||
           command.type === "thread.tool.stop" ||
           command.type === "thread.tool.stop.complete" ||
           command.type === "thread.tool.stop.failed" ||

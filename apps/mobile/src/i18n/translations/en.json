@@ -28546,5 +28546,10 @@
     " upstream"
   ],
   "50c06833a23aaba7": "Force pushing rewrites remote history for these branches. The lease prevents the push if a remote branch changed since this environment last fetched it.",
-  "0a95d6bdb72d3ba4": "Commit & force push with lease"
+  "0a95d6bdb72d3ba4": "Commit & force push with lease",
+  "392f869d06d63a40": "Automatic continuation",
+  "74d103cb29a21568": "Continue unfinished work",
+  "c39b07128deddc6f": "Use the text generation model to detect premature stops and continue unfinished work. Enabled by default.",
+  "561f46a786c04672": "Automatic continuation limit",
+  "f322d6457e61877f": "Create a feature branch on the main ref"
 }

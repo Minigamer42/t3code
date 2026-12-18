@@ -1178,6 +1178,20 @@ const SETTINGS_ROWS = [
     desktopOnly: true,
   },
   {
+    id: "automatic-continuation",
+    title: msg("Continue unfinished work"),
+    to: "/settings/threads",
+    scope: "project-defaults",
+    searchTerms: [msg("automatic continue unfinished work Luna")],
+  },
+  {
+    id: "automatic-continuation-limit",
+    title: msg("Automatic continuation limit"),
+    to: "/settings/threads",
+    scope: "project-defaults",
+    searchTerms: [msg("automatic continue unfinished work Luna")],
+  },
+  {
     id: "text-generation-model",
     title: msg("Text generation model"),
     to: "/settings/threads",
@@ -1532,7 +1546,7 @@ const SETTINGS_ROWS = [
   },
   {
     id: "create-feature-branch-on-main",
-    title: "Create a feature branch on the main ref",
+    title: msg("Create a feature branch on the main ref"),
     to: "/settings/source-control",
     scope: "project-defaults",
     searchTerms: ["commit push default main branch automatic feature branch"],
