@@ -279,6 +279,7 @@ interface ScheduledTaskRow {
   readonly thread_id: string | null;
   readonly thread_mode: string;
   readonly send_mode: string;
+  readonly run_missed: number;
   readonly workspace_strategy_json: string;
   readonly model_selection_json: string;
   readonly runtime_mode: string;
@@ -511,6 +512,7 @@ const decodeRow = Effect.fnUntraced(
       threadId: row.thread_id,
       threadMode: row.thread_mode,
       sendMode: row.send_mode,
+      runMissed: row.run_missed === 1,
       workspaceStrategy,
       modelSelection,
       runtimeMode: row.runtime_mode,
@@ -585,6 +587,7 @@ export const listDueTasks = Effect.fn("ScheduledTaskService.listDueTasks")(funct
 export const layer = Layer.effect(
   ScheduledTaskService,
   Effect.gen(function* () {
+    const startedAtMs = yield* Clock.currentTimeMillis;
     const sql = yield* SqlClient.SqlClient;
     const random = yield* SecureRandom.SecureRandom;
     const digest = yield* Digest.Digest;
@@ -666,6 +669,7 @@ export const layer = Layer.effect(
         thread_id,
         thread_mode,
         send_mode,
+        run_missed,
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
@@ -713,6 +717,7 @@ export const layer = Layer.effect(
         thread_id,
         thread_mode,
         send_mode,
+        run_missed,
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
@@ -823,6 +828,7 @@ export const layer = Layer.effect(
           thread_id,
           thread_mode,
           send_mode,
+          run_missed,
           workspace_strategy_json,
           model_selection_json,
           runtime_mode,
@@ -851,6 +857,7 @@ export const layer = Layer.effect(
           ${task.threadId},
           ${scheduledTaskThreadMode(task)},
           ${task.sendMode},
+          ${task.runMissed ? 1 : 0},
           ${JSON.stringify(task.workspaceStrategy)},
           ${JSON.stringify(task.modelSelection)},
           ${task.runtimeMode},
@@ -885,6 +892,7 @@ export const layer = Layer.effect(
             ELSE COALESCE(excluded.thread_id, NULLIF(scheduled_tasks.thread_id, ${unboundThreadId}))
           END,
           thread_mode = excluded.thread_mode,
+          run_missed = excluded.run_missed,
           send_mode = COALESCE(${sendMode ?? null}, scheduled_tasks.send_mode),
           workspace_strategy_json = excluded.workspace_strategy_json,
           model_selection_json = excluded.model_selection_json,
@@ -2227,9 +2235,12 @@ export const layer = Layer.effect(
           ({ task, dueAt }) =>
             Effect.suspend(() => {
               // A missed slot does not skip a later one the server is back in time for.
-              const slot = isMissedFixedTimeRun(task.schedule, dueAt, now)
-                ? currentFixedTimeSlot(task.schedule, now)
-                : dueAt;
+              const catchUp =
+                task.runMissed === true && DateTime.toEpochMillis(dueAt) <= startedAtMs;
+              const slot =
+                !catchUp && isMissedFixedTimeRun(task.schedule, dueAt, now)
+                  ? currentFixedTimeSlot(task.schedule, now)
+                  : dueAt;
               return slot === null
                 ? rescheduleMissedRun(
                     task,
@@ -2270,9 +2281,17 @@ export const layer = Layer.effect(
               const recoveryTime = Option.isSome(startedAt)
                 ? DateTime.max(DateTime.setZone(startedAt.value, now.zone), now)
                 : now;
-              const slot = task.enabled ? currentFixedTimeSlot(task.schedule, recoveryTime) : null;
               const scheduledNext =
                 task.nextRunAt === null ? Option.none() : DateTime.make(task.nextRunAt);
+              const slot = task.enabled
+                ? (currentFixedTimeSlot(task.schedule, recoveryTime) ??
+                  (task.runMissed === true &&
+                  task.schedule.type === "fixed_time" &&
+                  Option.isSome(scheduledNext) &&
+                  DateTime.isLessThanOrEqualTo(scheduledNext.value, recoveryTime)
+                    ? scheduledNext.value
+                    : null))
+                : null;
               // A slot still on time that came after the interrupted run started was never sent,
               // unless an edit or re-enable during the run already saved a later occurrence. A
               // stored time between the two (another host zone's today) still means today's slot.
@@ -2647,6 +2666,7 @@ export const layer = Layer.effect(
         // Omitted keeps the stored mode, so clients and tools that predate it keep it on re-save.
         sendMode: input.sendMode ?? existingTask?.sendMode ?? "queue",
         workspaceStrategy: input.workspaceStrategy,
+        runMissed: input.runMissed ?? existingTask?.runMissed ?? false,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
         interactionMode: input.interactionMode,

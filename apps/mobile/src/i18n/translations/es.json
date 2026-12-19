@@ -28687,5 +28687,9 @@
   "74d103cb29a21568": "Continuar el trabajo pendiente",
   "c39b07128deddc6f": "Usa el modelo de generación de texto para detectar interrupciones prematuras y continuar el trabajo pendiente. Activado de forma predeterminada.",
   "561f46a786c04672": "Límite de continuación automática",
-  "f322d6457e61877f": "Crear una rama de función en la referencia principal"
+  "f322d6457e61877f": "Crear una rama de función en la referencia principal",
+  "72fff45acbd2cdd0": "Ejecutar programaciones perdidas tras reiniciar",
+  "ff9f34532b90c95c": "Si el servidor estaba desconectado, se ejecuta una vez al iniciarse de nuevo, aunque se hayan perdido varias ejecuciones.",
+  "689c99cb9fbc09a1": "Ejecutar programaciones perdidas tras reiniciar",
+  "53a85879e12645fe": "Si el servidor estaba desconectado, se ejecuta una vez al iniciarse de nuevo, aunque se hayan perdido varias ejecuciones."
 }

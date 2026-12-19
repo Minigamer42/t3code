@@ -43382,5 +43382,7 @@
     "upstream"
   ],
   "0a95d6bdb72d3ba4": "Commit & force push with lease",
-  "59f69aa8e21840be": "Force push with lease"
+  "59f69aa8e21840be": "Force push with lease",
+  "689c99cb9fbc09a1": "Run missed schedules after restart",
+  "53a85879e12645fe": "If the server was offline, run once when it starts again, even if several runs were missed."
 }

@@ -35,6 +35,7 @@ Open **Settings → Scheduled tasks**. Choose a new thread each run, continue on
 
 - **Once** uses your local time and catches up when the server returns. Recurring fixed times use the environment's time zone. A slot more than ten minutes late is missed.
 - Use **Run now** to test (except webhooks). Pause or resume from the list. Successful silent checks can settle without a notification.
+- Enable **Run missed schedules after restart** for a fixed-time schedule to catch up once. Several missed runs become one; the setting defaults off.
 
 ### Webhook automations
 

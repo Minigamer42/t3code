@@ -28551,5 +28551,9 @@
   "74d103cb29a21568": "Continue unfinished work",
   "c39b07128deddc6f": "Use the text generation model to detect premature stops and continue unfinished work. Enabled by default.",
   "561f46a786c04672": "Automatic continuation limit",
-  "f322d6457e61877f": "Create a feature branch on the main ref"
+  "f322d6457e61877f": "Create a feature branch on the main ref",
+  "72fff45acbd2cdd0": "Run missed schedules after restart",
+  "ff9f34532b90c95c": "If the server was offline, run once when it starts again, even if several runs were missed.",
+  "689c99cb9fbc09a1": "Run missed schedules after restart",
+  "53a85879e12645fe": "If the server was offline, run once when it starts again, even if several runs were missed."
 }

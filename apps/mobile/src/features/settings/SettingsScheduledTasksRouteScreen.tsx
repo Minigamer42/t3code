@@ -793,6 +793,7 @@ function TaskForm({
     config?.environment.capabilities.oneTimeSchedules === true ||
     draft.task?.schedule.type === "once";
   const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
+  const offersRunMissed = config?.environment.capabilities.scheduledTaskRunMissed === true;
   const offersGateScripts = config?.environment.capabilities.scheduledTaskGateScripts === true;
   const save = async () => {
     const current = readEditor();
@@ -882,6 +883,7 @@ function TaskForm({
       modelSelection: withImplicitFastModeSelection(draft.modelSelection, config?.providers ?? []),
       schedule,
       enabled: draft.enabled,
+      ...(offersRunMissed ? { runMissed: draft.runMissed } : {}),
       threadId: draft.threadId,
       // A thread bound elsewhere during the edit is not the user's to drop.
       ...(draft.threadId === null && base?.threadId != null ? { unbindThread: true } : {}),
@@ -1483,6 +1485,26 @@ function TaskForm({
               ) : null}
             </>
           )}
+          {offersRunMissed && draft.schedule.mode === "fixed_time" ? (
+            <View className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3">
+              <View className="min-w-0 flex-1 gap-1">
+                <Text textRole="body" className="text-foreground">
+                  <T>Run missed schedules after restart</T>
+                </Text>
+                <Text className="text-sm text-foreground-muted">
+                  <T>
+                    If the server was offline, run once when it starts again, even if several runs
+                    were missed.
+                  </T>
+                </Text>
+              </View>
+              <ThemedSwitch
+                accessibilityLabel={gt`Run missed schedules after restart`}
+                value={draft.runMissed}
+                onValueChange={(runMissed) => setDraft((current) => ({ ...current, runMissed }))}
+              />
+            </View>
+          ) : null}
           {offersGateScripts && draft.schedule.mode !== "webhook" ? (
             <>
               <FormField

@@ -34669,5 +34669,9 @@
   "74d103cb29a21568": "Kontynuuj niedokończoną pracę",
   "c39b07128deddc6f": "Użyj modelu generowania tekstu, aby wykrywać przedwczesne zatrzymania i kontynuować niedokończoną pracę. Domyślnie włączone.",
   "561f46a786c04672": "Limit automatycznej kontynuacji",
-  "f322d6457e61877f": "Utwórz gałąź funkcji na głównej referencji"
+  "f322d6457e61877f": "Utwórz gałąź funkcji na głównej referencji",
+  "72fff45acbd2cdd0": "Uruchom pominięte harmonogramy po restarcie",
+  "ff9f34532b90c95c": "Jeśli serwer był offline, uruchom raz po ponownym uruchomieniu, nawet jeśli pominięto wiele wykonań.",
+  "689c99cb9fbc09a1": "Uruchom pominięte harmonogramy po restarcie",
+  "53a85879e12645fe": "Jeśli serwer był offline, uruchom raz po ponownym uruchomieniu, nawet jeśli pominięto wiele wykonań."
 }
