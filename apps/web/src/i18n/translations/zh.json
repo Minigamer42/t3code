@@ -39458,5 +39458,134 @@
   "0a95d6bdb72d3ba4": "提交并使用 lease 强制推送",
   "59f69aa8e21840be": "使用 lease 保护强制推送",
   "689c99cb9fbc09a1": "重启后运行错过的计划",
-  "53a85879e12645fe": "如果服务器当时离线，则在下次启动时运行一次，即使错过了多次运行。"
+  "53a85879e12645fe": "如果服务器当时离线，则在下次启动时运行一次，即使错过了多次运行。",
+  "c95cfc4a778d278f": "Regeneration is unavailable.",
+  "d79300cc60777217": [
+    "Updated ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " ",
+          [
+            "label"
+          ],
+          " title and description"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " ",
+          [
+            "label"
+          ],
+          " titles and descriptions"
+        ]
+      }
+    ]
+  ],
+  "a12a3960e84f27a4": [
+    "Updated ",
+    [
+      "updatedCount"
+    ],
+    " of ",
+    [
+      "total"
+    ],
+    " ",
+    [
+      "label"
+    ],
+    " titles and descriptions"
+  ],
+  "47811a278f4a403f": [
+    "Failed to regenerate ",
+    [
+      "label"
+    ],
+    " titles and descriptions"
+  ],
+  "a124f41dc0f073af": [
+    [
+      "label"
+    ],
+    " title and description updated"
+  ],
+  "52e83e88bc43434e": [
+    "Updated ",
+    [
+      "count"
+    ],
+    " ",
+    [
+      "label"
+    ],
+    " titles and descriptions"
+  ],
+  "3c1f265227b792c2": "Commit mode",
+  "2be3643e740d9297": [
+    "Regenerate ",
+    [
+      "label"
+    ],
+    " title and description"
+  ],
+  "136c2ce648f6d61a": [
+    "Regenerating ",
+    [
+      "label"
+    ],
+    " title and description..."
+  ],
+  "b2538444eb609f0c": [
+    "Regenerate ",
+    [
+      "label"
+    ],
+    " title and description..."
+  ],
+  "5890725ba2967c91": "Guidance for the generated commit message",
+  "37b85b57320fcf7a": "Commit & push on current branch",
+  "5850a9273c8eaddc": "Push existing commits on a new branch or the current branch.",
+  "0f27a04550719850": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " outgoing commit"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " outgoing commits"
+        ]
+      }
+    ]
+  ],
+  "da6c492b948a2c2c": [
+    "Creating a ",
+    [
+      "label"
+    ],
+    " requires a feature branch. The current-branch action skips ",
+    [
+      "label"
+    ],
+    " creation."
+  ],
+  "e72fe2903486fa9f": "Single commit",
+  "a28a2b9228f16034": "Logical commits",
+  "be8786797b732b2e": "Cancel split",
+  "3d7c9d6830dac664": "Additional context (optional)"
 }

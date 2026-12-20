@@ -20,7 +20,7 @@ const RUNNING_SOURCE_CONTROL_ACTIONS = [
 ] as const;
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
-import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, Var, select, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
@@ -76,8 +76,6 @@ import { cn } from "~/lib/utils";
 import {
   buildMenuItems,
   canRewriteCommitMessages,
-  isDuplicatePendingThreadBranchSync,
-  type PendingThreadBranchSync,
   GIT_ACTION_SUCCESS_VISIBLE_MS,
   hasUsableGitMenuContent,
   type GitActionIconName,
@@ -186,7 +184,6 @@ export interface GitActionsBranchFollower {
 const isGitManagerError = Schema.is(GitManagerError);
 
 interface GitActionsViewProps {
-  compact?: boolean;
   showActions?: boolean;
   showChanges?: boolean;
   onOpenChanges?: (repositoryPath: string | null, scope: "branch" | "unstaged") => void;
@@ -205,6 +202,8 @@ interface GitActionsControlProps extends GitActionsViewProps {
   quietUntilWork?: boolean;
   /** The tracked repository for the Changes row. Omitted for the thread folder. */
   repositoryPath?: string;
+  /** The ref the Changes row compares against, when the viewer picked one. */
+  changesBaseRef?: string | null;
 }
 
 interface ThreadGitActionsControlProps extends GitActionsViewProps {
@@ -1069,7 +1068,7 @@ function CheckoutGitActionsControl({
   branchFollower,
   quietUntilWork = false,
   repositoryPath,
-  compact = false,
+  changesBaseRef = null,
   showActions = true,
   showChanges = true,
   onOpenChanges,
@@ -1146,7 +1145,6 @@ function CheckoutGitActionsControl({
   >(null);
   const [pendingDefaultBranchAction, setPendingDefaultBranchAction] =
     useState<PendingDefaultBranchAction | null>(null);
-  const pendingThreadBranchSyncRef = useRef<PendingThreadBranchSync | null>(null);
   const sourceControlScope = { environmentId: activeEnvironmentId, cwd: gitCwd };
   const vcsActionState = useAtomValue(vcsActionManager.stateAtom(sourceControlScope));
   const isRegeneratingDescription =
@@ -1327,7 +1325,7 @@ function CheckoutGitActionsControl({
     ) {
       return candidates.map((candidate) => ({
         url: candidate.url,
-        message: "Regeneration is unavailable.",
+        message: gt`Regeneration is unavailable.`,
       }));
     }
     setInlineSuccess(null);
@@ -1349,7 +1347,7 @@ function CheckoutGitActionsControl({
         const error = squashAtomCommandFailure(result);
         failures.push({
           url: candidate.url,
-          message: `${candidate.repository} #${candidate.number}: ${error instanceof Error ? error.message : "An error occurred."}`,
+          message: `${candidate.repository} #${candidate.number}: ${error instanceof Error ? error.message : gt`An error occurred.`}`,
         });
       } else {
         updatedCount += 1;
@@ -1360,8 +1358,8 @@ function CheckoutGitActionsControl({
     }
     if (updatedCount > 0) {
       setInlineSuccess({
-        title: `Updated ${updatedCount} ${label} title${updatedCount === 1 ? "" : "s"} and description${updatedCount === 1 ? "" : "s"}`,
-        description: failures.length > 0 ? `${failures.length} failed` : null,
+        title: gt`Updated ${plural({ count: updatedCount }, { one: part`${{ count: updatedCount }} ${{ label }} title and description`, other: part`${{ count: updatedCount }} ${{ label }} titles and descriptions` })}`,
+        description: failures.length > 0 ? gt`${{ count: failures.length }} failed` : null,
         scopeKey: successScopeKey,
         expiresAtMs: inlineSuccessExpiresAt(),
       });
@@ -1372,16 +1370,16 @@ function CheckoutGitActionsControl({
             type: "error",
             title:
               updatedCount > 0
-                ? `Updated ${updatedCount} of ${candidates.length} ${label} titles and descriptions`
-                : `Failed to regenerate ${label} titles and descriptions`,
+                ? gt`Updated ${{ updatedCount }} of ${{ total: candidates.length }} ${{ label }} titles and descriptions`
+                : gt`Failed to regenerate ${{ label }} titles and descriptions`,
             description: failures.map((failure) => failure.message).join("\n"),
           }
         : {
             type: "success",
             title:
               candidates.length === 1
-                ? `${label} title and description updated`
-                : `Updated ${candidates.length} ${label} titles and descriptions`,
+                ? gt`${{ label }} title and description updated`
+                : gt`Updated ${{ count: candidates.length }} ${{ label }} titles and descriptions`,
           },
     );
     return failures;
@@ -1421,19 +1419,6 @@ function CheckoutGitActionsControl({
       : vcsActionState,
     messages,
   );
-  const quickActionDisabledReason = !canWriteSourceControl
-    ? gt`This connection cannot change source control.`
-    : quickAction.disabled
-      ? (quickAction.hint ?? gt`This action is currently unavailable.`)
-      : null;
-  // A fresh draft or a thread with no turns hides commit, push, and diff rows until there is work.
-  const quietEmptyDraft =
-    quietUntilWork &&
-    gitActionProgress === null &&
-    !gitStatusError &&
-    quickAction.disabled &&
-    !changesTotals.insertions &&
-    !changesTotals.deletions;
   const forcePushBranches = getForcePushBranches(
     forcePushAction?.statusOverride ?? gitStatusForActions,
     stackQuery.data,
@@ -2044,17 +2029,17 @@ function CheckoutGitActionsControl({
   };
   const commitModeControls = (
     <RadioGroup
-      aria-label="Commit mode"
+      aria-label={gt`Commit mode`}
       value={activeServerThread ? commitMode : "single"}
       onValueChange={(value) => setCommitMode(value === "logical" ? "logical" : "single")}
     >
       <label className="flex items-center gap-2 text-sm">
         <Radio value="single" />
-        Single commit
+        <T>Single commit</T>
       </label>
       <label className="flex items-center gap-2 text-sm">
         <Radio value="logical" disabled={!activeThreadRef || !activeServerThread} />
-        Logical commits
+        <T>Logical commits</T>
       </label>
     </RadioGroup>
   );
@@ -2084,7 +2069,7 @@ function CheckoutGitActionsControl({
         .filter((item) => item.id === "push" || item.id === "pr")
         .map(renderGitMenuItem)}
       <GitActionRow
-        label={`Regenerate ${changeRequestTerminology.shortLabel} title and description`}
+        label={gt`Regenerate ${{ label: changeRequestTerminology.shortLabel }} title and description`}
         onConfigure={() =>
           setRegenerateSelection({
             scopeKey: regenerateScopeKey,
@@ -2111,8 +2096,10 @@ function CheckoutGitActionsControl({
         <SourceControlIcon />
         <span className={cn(THREAD_DETAILS_PANEL_LABEL_CLASS, "min-w-0 truncate")}>
           {isRegeneratingDescription
-            ? `Regenerating ${changeRequestTerminology.shortLabel} title and description...`
-            : `Regenerate ${changeRequestTerminology.shortLabel} title and description${availableRegenerateCandidates.length > 1 ? "..." : ""}`}
+            ? gt`Regenerating ${{ label: changeRequestTerminology.shortLabel }} title and description...`
+            : availableRegenerateCandidates.length > 1
+              ? gt`Regenerate ${{ label: changeRequestTerminology.shortLabel }} title and description...`
+              : gt`Regenerate ${{ label: changeRequestTerminology.shortLabel }} title and description`}
         </span>
       </GitActionRow>
       {canPublishRepository ? (
@@ -2160,7 +2147,7 @@ function CheckoutGitActionsControl({
             {initAction.isPending ? <T>Initializing...</T> : <T>Initialize Git</T>}
           </span>
         </ThreadDetailsControl>
-      ) : quietEmptyDraft || (compact && !gitActionProgress && !visibleInlineSuccess) ? null : (
+      ) : (
         <div
           role="group"
           aria-label={target ? gt`Git actions for ${{ name: target.name }}` : gt`Git actions`}
@@ -2251,10 +2238,10 @@ function CheckoutGitActionsControl({
               });
             }}
           >
-            Cancel split
+            <T>Cancel split</T>
           </ThreadDetailsControl>
         )}
-      {showChanges && isRepo && !quietEmptyDraft ? (
+      {showChanges && isRepo ? (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -2586,12 +2573,12 @@ function CheckoutGitActionsControl({
               />
             </div>
                 <label className="flex flex-col gap-2 text-sm font-medium">
-                  Additional context (optional)
+                  <T>Additional context (optional)</T>
                   <Textarea
                     value={dialogInstructions}
                     maxLength={10_000}
                     onChange={(event) => setDialogInstructions(event.target.value)}
-                    placeholder="Guidance for the generated commit message"
+                    placeholder={gt`Guidance for the generated commit message`}
                     size="sm"
                   />
                 </label>
@@ -2644,11 +2631,11 @@ function CheckoutGitActionsControl({
             ? {
                 currentBranchAction: {
                   label: gitStatusForActions?.hasWorkingTreeChanges
-                    ? "Commit & push on current branch"
-                    : "Push on current branch",
+                    ? gt`Commit & push on current branch`
+                    : gt`Push on current branch`,
                   ...(contextAction.id === "pr"
                     ? {
-                        description: `Creating a ${changeRequestTerminology.shortLabel} requires a feature branch. The current-branch action skips ${changeRequestTerminology.shortLabel} creation.`,
+                        description: gt`Creating a ${{ label: changeRequestTerminology.shortLabel }} requires a feature branch. The current-branch action skips ${{ label: changeRequestTerminology.shortLabel }} creation.`,
                       }
                     : {}),
                   onRun: (instructions: string) => {
@@ -2825,7 +2812,7 @@ function CheckoutGitActionsControl({
             </DialogTitle>
             <DialogDescription>
               {isPushOnlyDialog
-                ? "Push existing commits on a new branch or the current branch."
+                ? gt`Push existing commits on a new branch or the current branch.`
                 : pendingDefaultBranchActionCopy?.description}
             </DialogDescription>
             {featureBranchUnavailableReason && (
@@ -2834,10 +2821,9 @@ function CheckoutGitActionsControl({
           </DialogHeader>
           {isPushOnlyDialog ? (
             <DialogPanel>
-              <p className="text-sm">Branch: {pendingDefaultBranchAction?.branchName}</p>
+              <p className="text-sm">{gt`Branch: ${{ branch: pendingDefaultBranchAction?.branchName }}`}</p>
               <p className="text-sm text-muted-foreground">
-                {gitStatusForActions?.aheadCount ?? 0} outgoing{" "}
-                {(gitStatusForActions?.aheadCount ?? 0) === 1 ? "commit" : "commits"}
+                {gt`${plural({ count: gitStatusForActions?.aheadCount ?? 0 }, { one: part`${{ count: gitStatusForActions?.aheadCount ?? 0 }} outgoing commit`, other: part`${{ count: gitStatusForActions?.aheadCount ?? 0 }} outgoing commits` })}`}
               </p>
             </DialogPanel>
           ) : null}
@@ -3038,6 +3024,7 @@ export default function ThreadGitActionsControl({
         follow: (branch) => persistThreadBranchSync(branch, true),
       }}
       quietUntilWork={draftId !== undefined || activeServerThreadShell?.latestRun === null}
+      changesBaseRef={changesBaseRef}
     />
   );
 }
