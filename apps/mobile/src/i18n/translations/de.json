@@ -6053,6 +6053,8 @@
   "1ab7245a1a413ac2": "Kontext zurückgeführt. Deine nächste Nachricht enthält ihn.",
   "5ba1a795e4ccbb92": "Der Thread konnte nicht verschoben werden.",
   "f3ea92a83471df49": "Der Thread zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht gepushter Commits und nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
+  "378f789d43adaa4f": "Neuen Worktree erstellen",
+  "2101195b1ea3a9eb": "Ohne neuen Worktree müssen beide Checkouts sauber sein und auf demselben Commit stehen.",
   "1c0a01f61338cfd9": "Dieser Rechner hat keine verknüpften Rechner. Verknüpfe einen in den Einstellungen der Desktop- oder Web-App.",
   "0470729a34dd357e": [
     "Belegt ",

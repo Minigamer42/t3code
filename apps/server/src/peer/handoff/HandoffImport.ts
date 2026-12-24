@@ -51,6 +51,7 @@ export class HandoffImport extends Context.Service<
       readonly handoffId: string;
       readonly uploadOwner: string;
       readonly fenced: boolean;
+      readonly createWorktree?: boolean;
       readonly bundle: NonNullable<OrchestratorMcpThreadImportInput["bundle"]>;
       readonly subagentBranches?: OrchestratorMcpThreadImportInput["subagentBranches"];
     }) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
@@ -163,6 +164,31 @@ const make = Effect.gen(function* () {
       input.uploadOwner,
     );
     return yield* Effect.gen(function* () {
+      if (input.createWorktree !== true) {
+        const applied = yield* git
+          .apply({
+            repoRoot: input.repoRoot,
+            worktreePath: input.repoRoot,
+            reuseCheckout: true,
+            handoffId: input.handoffId,
+            bundlePath,
+            branch: input.bundle.branch,
+            tip: input.bundle.tip,
+            snapshot: input.bundle.snapshot,
+            fenced: input.fenced,
+            extras: input.subagentBranches,
+          })
+          .pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  code: "invalid_request",
+                  message: error.message,
+                }),
+            ),
+          );
+        return { worktreePath: null, branch: applied.branch, undo: applied.undo, commit: cleanupPendingUpload };
+      }
       const currentSettings = yield* settings.getSettings.pipe(
         Effect.mapError(
           () =>
