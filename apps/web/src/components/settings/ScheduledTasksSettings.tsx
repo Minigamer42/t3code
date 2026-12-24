@@ -245,7 +245,7 @@ const EMPTY_DRAFT: DraftState = {
   threadMode: "new_thread",
   runMissed: false,
   sendMode: "queue",
-  workspaceMode: "worktree",
+  workspaceMode: "root",
   baseRef: "",
   startFromOrigin: true,
   existingWorktreePath: "",

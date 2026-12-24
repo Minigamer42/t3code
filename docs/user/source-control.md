@@ -51,7 +51,7 @@ On web or desktop open **Diff** in the right panel. In the source picker choose 
 
 ## Create, review, and merge pull requests
 
-Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft comments stay local until submitted. **Load new commits** before submitting or merging if the branch changed. On mobile choose **Work on PR** to start a worktree on that branch.
+Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft comments stay local until submitted. **Load new commits** before submitting or merging if the branch changed. On mobile choose **Work on PR** to start a thread using the project’s workspace preference. Choose a new worktree to check out the PR separately.
 
 Descriptions use the published source and target branches, so push your commits before regenerating a description.
 

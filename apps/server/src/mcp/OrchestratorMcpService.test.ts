@@ -4282,15 +4282,29 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
     };
     const schedule = { type: "interval", everyMs: 3_600_000 } as const;
 
-    it.effect("starts from the project's default branch", () =>
+    it.effect("uses the project checkout unless a workspace is requested", () =>
       Effect.gen(function* () {
         const saved = yield* Ref.make<ReadonlyArray<ScheduledTask["workspaceStrategy"]>>([]);
         const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
           Effect.provide(service(masterRepository, saved)),
         );
         yield* mcp.scheduleTask(client, { projectId, prompt: "Check the build", schedule });
+        yield* mcp.scheduleTask(client, {
+          projectId,
+          prompt: "Check separately",
+          schedule,
+          workspaceStrategy: { type: "worktree", baseRef: "origin/master", startFromOrigin: true },
+        });
+        yield* mcp.scheduleTask(client, {
+          projectId,
+          prompt: "Check existing",
+          schedule,
+          workspaceStrategy: { type: "existing_worktree", worktreePath: "/repos/existing" },
+        });
         assert.deepEqual(yield* Ref.get(saved), [
+          { type: "root" },
           { type: "worktree", baseRef: "origin/master", startFromOrigin: true },
+          { type: "existing_worktree", worktreePath: "/repos/existing" },
         ]);
       }),
     );

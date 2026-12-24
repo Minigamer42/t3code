@@ -407,6 +407,7 @@ export function rebaseTaskDraft(
           ["title"],
           ["prompt"],
           ["enabled"],
+          ["runMissed"],
           ["runtimeMode"],
           ["interactionMode"],
           ["sendMode"],
@@ -425,14 +426,7 @@ export function rebaseTaskDraft(
 
 /** Leaves the thread but keeps the mode. Matches MCP: new threads stay out of the shared checkout. */
 export function unbindDraftFromThread(draft: DraftState): DraftState {
-  if (!draft.threadId) return draft;
-  return {
-    ...draft,
-    threadId: "",
-    ...(draft.workspaceMode === "root"
-      ? { workspaceMode: "worktree" as const, startFromOrigin: true }
-      : {}),
-  };
+  return draft.threadId ? { ...draft, threadId: "" } : draft;
 }
 
 /** Back in the task's own project, its saved thread and workspace return; a read-only picker can't offer them. */

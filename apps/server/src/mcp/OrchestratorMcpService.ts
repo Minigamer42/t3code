@@ -3173,6 +3173,16 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
+      if (
+        bindToCurrentThread &&
+        input.workspaceStrategy !== undefined &&
+        input.workspaceStrategy.type !== "root"
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "A bound task uses its thread's checkout. Set bindToCurrentThread: false to choose another workspace.",
+        );
+      }
       let modelSelection = parent?.thread.modelSelection;
       if (modelSelection === undefined) {
         modelSelection = yield* projectDefaultModelSelection(project);
@@ -3210,7 +3220,9 @@ const make = Effect.gen(function* () {
           : bindToCurrentThread
             ? "continue"
             : "new_thread",
-        workspaceStrategy: yield* scheduledTaskWorkspaceStrategy(bindToCurrentThread, projectId),
+        workspaceStrategy: bindToCurrentThread
+          ? { type: "root" }
+          : (input.workspaceStrategy ?? { type: "root" }),
         modelSelection,
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,
@@ -3305,11 +3317,17 @@ const make = Effect.gen(function* () {
             : input.bindToCurrentThread && parent !== undefined
               ? parent.thread.id
               : null;
-        // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
-        const workspaceStrategy =
-          (threadId === null) === (existing.threadId === null)
-            ? existing.workspaceStrategy
-            : yield* scheduledTaskWorkspaceStrategy(threadId !== null, existing.projectId);
+        if (
+          threadId !== null &&
+          input.workspaceStrategy !== undefined &&
+          input.workspaceStrategy.type !== "root"
+        ) {
+          return yield* failure(
+            "invalid_request",
+            "A bound task uses its thread's checkout. Set bindToCurrentThread: false to choose another workspace.",
+          );
+        }
+        const workspaceStrategy = input.workspaceStrategy ?? existing.workspaceStrategy;
         const upsertInput: ScheduledTaskUpsertInput = {
           id: existing.id,
           requireExisting: true,
