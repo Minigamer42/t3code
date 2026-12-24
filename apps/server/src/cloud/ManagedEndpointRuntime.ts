@@ -1028,15 +1028,20 @@ export const make = Effect.gen(function* () {
             }
             if (isRejectedRelayClientTunnelOutput(line)) {
               return Effect.gen(function* () {
+                const registered = yield* Deferred.isDone(connector.registered);
+                const overdue =
+                  (yield* Clock.currentTimeMillis) - connector.startedAtMillis >=
+                  Duration.toMillis(CONNECTOR_REGISTRATION_TIMEOUT);
+                const log = registered || overdue ? Effect.logWarning : Effect.logInfo;
                 // The previous connector can still emit lines during a binary upgrade.
                 if ((yield* Ref.get(activeRef)) === connector) rejectedRegistrations += 1;
                 if (rejectedRegistrations < TUNNEL_AUTHORIZATION_FAILURES_BEFORE_RECOVERY) {
-                  yield* Effect.logWarning("Relay client reported a transport warning", attributes);
+                  yield* log("Relay client reported a transport warning", attributes);
                   return;
                 }
                 rejectedRegistrations = 0;
                 yield* offerRecovery(connector.config, { rejected: true });
-                yield* Effect.logWarning(
+                yield* log(
                   "Relay client tunnel was rejected; requesting recovery",
                   attributes,
                 );
