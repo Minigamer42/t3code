@@ -1465,6 +1465,11 @@ export const make = Effect.gen(function* () {
   const publishCheckedOutStatus = Effect.fn("VcsStatusBroadcaster.publishCheckedOutStatus")(
     function* (cwd: string, remoteReads: CheckedOutRemoteReads) {
       if (!detailedSubscribers.has(cwd)) return;
+      // Intermediate indexes belong to the action; scanning them competes with hooks and commits.
+      yield* workflow.subscribeWorkflowProgress({ cwd }).pipe(
+        Stream.takeUntil((progress) => progress?.state !== "running"),
+        Stream.runDrain,
+      );
       // Decided before the local read, which clears the remote of a branch that was left. A poller's
       // first read drops its result when the branch moves under it, so it needs one more too.
       if (
