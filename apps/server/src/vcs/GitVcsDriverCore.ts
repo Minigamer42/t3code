@@ -6894,7 +6894,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               maxOutputBytes: options?.maxOutputBytes ?? PREPARED_COMMIT_PATCH_MAX_OUTPUT_BYTES,
               appendTruncationMarker: true,
             },
-          ).pipe(Effect.map((result) => ({ ...result, stdout: collapseBinaryFormatPatches(result.stdout) })))
+          ).pipe(Effect.map((result) => ({ ...result, stdout: result.stdout })))
             : readContextPatch(
             "GitVcsDriver.prepareCommitContext.stagedPatch",
             cwd,
