@@ -6397,6 +6397,47 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     const config = env
       ? ["-c", "core.splitIndex=false", "-c", "splitIndex.sharedIndexExpire=never"]
       : [];
+    const selected = filePaths?.length
+      ? new Set(filePaths.map((file) => file.replace(/\/$/, "")))
+      : undefined;
+    const stagedDeletions = splitNullSeparatedGitStdoutPaths(
+      yield* executeGit(
+        "GitVcsDriver.commit.stagedDeletions",
+        cwd,
+        [
+          "-c",
+          "diff.relative=false",
+          "diff",
+          "--cached",
+          "--no-renames",
+          "--name-only",
+          "--diff-filter=D",
+          "-z",
+        ],
+        { maxOutputBytes: Number.POSITIVE_INFINITY },
+      ),
+    ).filter(
+      (file) =>
+        !selected ||
+        selected.has(file) ||
+        [...gitPathParents(file)].some((parent) => selected.has(parent)),
+    );
+    // git rm --cached leaves a local copy; restaging must not turn its removal into an edit.
+    const preserveDeletions = Effect.fnUntraced(function* () {
+      if (stagedDeletions.length === 0) return;
+      const paths = commitPathspecs(stagedDeletions, yield* supportsPathspecFromFile(cwd));
+      // In a subdirectory, git rm adds a prefix pathspec that conflicts with --pathspec-from-file.
+      const root = (yield* runGitStdout("GitVcsDriver.commit.preserveDeletions", cwd, [
+        "rev-parse",
+        "--show-toplevel",
+      ])).replace(/\n$/, "");
+      yield* runGit(
+        "GitVcsDriver.commit.preserveDeletions",
+        root,
+        [...config, "rm", "--cached", "--force", "--ignore-unmatch", ...paths.args],
+        { env, stdin: paths.stdin },
+      );
+    });
     if (filePaths && filePaths.length > 0) {
       const fromStdin = yield* supportsPathspecFromFile(cwd);
       const selection = commitPathspecs(filePaths, fromStdin);
@@ -6586,10 +6627,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             : !isNulFile(filePath, hostPlatform),
         );
         if (kept.length > 0) {
-          return { ...commitPathspecs(kept, fromStdin), filePaths: kept, fromStdin };
+          yield* preserveDeletions();
+          return { ...commitPathspecs(kept, fromStdin), filePaths: kept, fromStdin, stagedDeletions };
         }
       }
-      return { ...selection, filePaths, fromStdin };
+      yield* preserveDeletions();
+      return { ...selection, filePaths, fromStdin, stagedDeletions };
     } else {
       // add -A marks unmerged paths resolved, so refuse while one still has conflict markers.
       const unmergedPaths = (yield* runGitStdoutWithOptions(
@@ -6702,6 +6745,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           { env },
         );
       }
+      yield* preserveDeletions();
     }
   });
 
@@ -7142,7 +7186,29 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               ? yield* stageCommitChanges(cwd, options.stage.filePaths)
               : undefined;
           if (snapshot) yield* snapshot.recordStaged;
-          const checkStagedChanges = selection
+          // --only reads local copies again, so commit staged removals from a private index.
+          let commitEnv: NodeJS.ProcessEnv | undefined;
+          if (selection && selection.stagedDeletions.length > 0) {
+            const directory = yield* fileSystem
+              .makeTempDirectoryScoped({
+                prefix: "t3code-selected-commit-",
+              })
+              .pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new GitCommandError({
+                      operation: "GitVcsDriver.commit.prepareIndex",
+                      command: "git commit",
+                      cwd,
+                      detail: "Could not create the temporary index for the selected commit.",
+                      cause,
+                    }),
+                ),
+              );
+            commitEnv = { GIT_INDEX_FILE: path.join(directory, "index") };
+            yield* stageCommitChanges(cwd, selection.filePaths, commitEnv);
+          }
+          const checkStagedChanges = selection && !commitEnv
             ? runGit(
                 "GitVcsDriver.commit.stagedChanges",
                 cwd,
@@ -7164,6 +7230,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               )
             : executeGit("GitVcsDriver.commit.stagedChanges", cwd, [...diffCached, "--quiet"], {
                 allowNonZeroExit: true,
+                env: commitEnv,
               }).pipe(Effect.map(({ exitCode }) => exitCode !== 0));
           // Every commit needs the config read, so it overlaps a check the commit waits for anyway.
           const [hasStagedChanges, stripsMessageLine] = yield* Effect.all(
@@ -7217,7 +7284,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           if (trimmedBody.length > 0) {
             args.push("-m", trimmedBody);
           }
-          if (selection) {
+          if (selection && !commitEnv) {
             args.push("--only", ...selection.args);
           }
           const progress =
@@ -7234,7 +7301,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                 };
           const result = yield* executeGit("GitVcsDriver.commit.commit", cwd, args, {
             maxOutputBytes: REVIEW_METADATA_MAX_OUTPUT_BYTES,
-            stdin: selection?.stdin,
+            stdin: commitEnv ? undefined : selection?.stdin,
+            env: commitEnv,
             timeoutMs: options?.timeoutMs ?? COMMIT_TIMEOUT_MS,
             ...(progress ? { progress } : {}),
           });
