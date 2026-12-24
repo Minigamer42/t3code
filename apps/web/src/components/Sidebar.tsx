@@ -42,7 +42,6 @@ import {
   createInboxReturnTracker,
   inboxActiveOrder,
   isThreadWorking,
-  isThreadWatching,
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   createMemoizedSettledThreadSorter,
@@ -213,7 +212,6 @@ import {
   joinMenuGroups,
   isThreadTriageAction,
   threadActionRequiresOperate,
-  isThreadOrganizationAction,
 } from "./threadActionMenu.logic";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { popOutThread } from "../threadPopoutActions";
@@ -1415,7 +1413,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
-  const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
+  const scopedProjectRefs = projectGroups.flatMap((group) => group.memberProjectRefs).filter((ref) => scopedProjectKeys === null || scopedProjectKeys.has(`${ref.environmentId}:${ref.projectId}`));
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
       ? Object.fromEntries(
@@ -4330,12 +4328,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
-                    const firstActiveGroupKey = sidebarListItems.find(
+                    const firstActiveGroup = sidebarListItems.find(
                       (item) =>
                         item.kind === "group" &&
                         item.section === "active" &&
                         groupOutlines.has(item.key),
-                    )?.key;
+                    );
+                    const firstActiveGroupKey =
+                      firstActiveGroup?.kind === "group" ? firstActiveGroup.key : undefined;
                     const items: ReactNode[] = [
                       <SidebarDraftBlock
                         key="draft-sessions"
@@ -4567,7 +4567,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   workingThreads.length === 0 &&
                                   "mt-auto",
                               )}
-                              label="Watching"
+                              label={gt`Watching`}
                               count={watchingThreads.length}
                               toggle={{
                                 expanded: watchingShelfExpanded,
