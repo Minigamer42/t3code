@@ -13,7 +13,7 @@ import type {
   SourceControlRepositoryVisibility,
 } from "@t3tools/contracts/sourceControl";
 import { decodeGitRemotePathSeparators } from "@t3tools/shared/git";
-import type { CiPipeline } from "@t3tools/contracts/ci";
+import type { CiPipeline, CiPipelineExpectation } from "@t3tools/contracts/ci";
 
 export interface SourceControlLinkSubject {
   readonly title: string;
@@ -154,6 +154,13 @@ export class SourceControlProvider extends Context.Service<
   {
     readonly kind: SourceControlProviderKind;
     readonly ci?: {
+      readonly expectation?: (input: {
+        readonly cwd: string;
+        readonly host: string;
+        readonly repository: string;
+        readonly branch: string;
+        readonly sha: string;
+      }) => Effect.Effect<CiPipelineExpectation>;
       readonly read: (input: {
         readonly cwd: string;
         readonly host: string;
