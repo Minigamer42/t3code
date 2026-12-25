@@ -61,6 +61,40 @@ it.effect("names the Enterprise Server variables when its host has no credential
   }),
 );
 
+it.effect(
+  "keeps queued Actions jobs active and reports terminal job conclusions to PR watches",
+  () =>
+    Effect.gen(function* () {
+      let status = "queued";
+      let conclusion: string | null = null;
+      const provider = yield* make.pipe(
+        Effect.provide(
+          Layer.mock(GitHubPullRequestApi.GitHubPullRequestApi)({
+            readCi: (input) =>
+              Effect.succeed({
+                kind: input.kind,
+                id: input.id,
+                name: "build",
+                url: "https://github.com/acme/web/actions/runs/123/job/456",
+                sha: "abc123",
+                attempt: 1,
+                status,
+                conclusion,
+                finished: status === "completed",
+              }),
+          }),
+        ),
+      );
+      const input = { cwd: "/w", host: "github.com", repository: "acme/web", jobId: "456" };
+      expect(yield* provider.getJob!(input)).toMatchObject({ status: "pending" });
+      status = "in_progress";
+      expect(yield* provider.getJob!(input)).toMatchObject({ status: "running" });
+      status = "completed";
+      conclusion = "cancelled";
+      expect(yield* provider.getJob!(input)).toMatchObject({ status: "cancelled" });
+    }),
+);
+
 it.effect("maps credential verification failures without relabeling operation failures", () =>
   Effect.gen(function* () {
     let verificationFails = true;

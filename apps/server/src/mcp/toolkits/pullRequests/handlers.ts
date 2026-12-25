@@ -22,6 +22,7 @@ import {
   PullRequestListCursors,
 } from "@t3tools/contracts/pullRequest";
 import {
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
   type SourceControlFailureReason,
   SourceControlProviderError,
 } from "@t3tools/contracts/sourceControl";
@@ -53,6 +54,8 @@ import {
   resolveTarget,
   type ResolvedTarget,
 } from "../../../pullRequest/pullRequestTarget.ts";
+import * as CiWatchService from "../../../ci/CiWatchService.ts";
+import { readThread } from "../../threadAccess.ts";
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
 import { reviewPositionsInPatch } from "../../../pullRequest/pullRequestReviewPosition.ts";
@@ -1152,6 +1155,33 @@ const make = Effect.gen(function* () {
   });
 
   return {
+    ci_read: McpToolAccess.reads((input) =>
+      Effect.gen(function* () {
+        const { projection } = yield* readThread(input.threadId);
+        return yield* (yield* CiWatchService.CiWatchService).read({
+          ...input,
+          threadId: projection.thread.id,
+        });
+      }),
+    ),
+    watch_ci: writesThread((input) =>
+      Effect.gen(function* () {
+        const { projection } = yield* readThread(input.threadId);
+        return yield* (yield* CiWatchService.CiWatchService).watch({
+          ...input,
+          threadId: projection.thread.id,
+        });
+      }),
+    ),
+    unwatch_ci: writesThread((input) =>
+      Effect.gen(function* () {
+        const { projection } = yield* readThread(input.threadId);
+        return yield* (yield* CiWatchService.CiWatchService).unwatch({
+          ...input,
+          threadId: projection.thread.id,
+        });
+      }),
+    ),
     link_pull_request: writesThread((input) =>
       Effect.gen(function* () {
         const thread = yield* requireThread(PullRequestLinkFailedError, input.threadId);

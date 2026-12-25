@@ -155,6 +155,7 @@ import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as CiMonitor from "./ci/CiMonitor.ts";
+import * as CiWatchService from "./ci/CiWatchService.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -570,6 +571,10 @@ const layerCiMonitor = CiMonitor.layer.pipe(
   Layer.provide(VcsProcess.layer),
   Layer.provide(layerSourceControlProviderRegistry),
 );
+const layerCiWatch = CiWatchService.layer.pipe(
+  Layer.provide(PullRequestProviderRegistry.layer),
+  Layer.provide(ProjectStore.layer),
+);
 const layerGitWorkflow = GitWorkflowService.layer.pipe(
   Layer.provideMerge(layerCiMonitor),
   Layer.provide(layerPullRequestService.pipe(Layer.provide(RuntimeLayer.layerProjectService))),
@@ -926,6 +931,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ),
   Layer.effectDiscard(CiFailureReactor.start()).pipe(Layer.provide(layerCiMonitor)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* CiWatchService.CiWatchService).start();
+    }),
+  ).pipe(Layer.provide(layerCiWatch)),
 ).pipe(
   Layer.provideMerge(layerOrchestrationApplication),
   // One hub, which the feeders above and the workflow store inside the runtime publish to.
@@ -1123,6 +1133,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   McpHttpServer.layer.pipe(
+    Layer.provide(layerCiWatch),
     Layer.provide(SourceControlMcpService.layer),
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),

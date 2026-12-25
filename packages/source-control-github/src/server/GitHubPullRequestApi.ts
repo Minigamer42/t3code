@@ -1,3 +1,5 @@
+import type { CiWatchTarget, CiWatchStatus } from "@t3tools/contracts/ci";
+import { PositiveInt } from "@t3tools/contracts/baseSchemas";
 import { isCommitSha, normalizeHost } from "@t3tools/source-control-core/server/pullRequestUtils";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import {
@@ -656,6 +658,9 @@ export interface GitHubPullRequestFileStats {
 export class GitHubPullRequestApi extends Context.Service<
   GitHubPullRequestApi,
   {
+    readonly readCi: (
+      input: { readonly cwd: string } & CiWatchTarget,
+    ) => Effect.Effect<CiWatchStatus, GitHubPullRequestApiError>;
     readonly withVerifiedCredential: <A, E, R>(
       input: { readonly cwd: string; readonly host: string; readonly repository?: string },
       use: (identity: {
@@ -1070,6 +1075,26 @@ export class GitHubPullRequestApi extends Context.Service<
 
 const CHECK_LOG_MAX_BYTES = 16 * 1024 * 1024;
 const NOT_A_JOB = "This check is not a GitHub Actions job, so GitHub cannot re-run it.";
+const decodeCiStatus = Schema.decodeResult(
+  Schema.fromJsonString(
+    Schema.Struct({
+      id: PositiveInt,
+      name: Schema.NullOr(Schema.String),
+      html_url: Schema.String,
+      status: Schema.Literals([
+        "queued",
+        "in_progress",
+        "completed",
+        "waiting",
+        "pending",
+        "requested",
+      ]),
+      conclusion: Schema.NullOr(Schema.String),
+      head_sha: Schema.String,
+      run_attempt: Schema.optional(PositiveInt),
+    }),
+  ),
+);
 const decodeActionsJob = Schema.decodeEffect(
   Schema.fromJsonString(Schema.Struct({ run_id: Schema.Number })),
 );
@@ -2764,6 +2789,32 @@ export const make = Effect.gen(function* () {
   const lists = yield* GitHubPullRequestLists.make;
 
   return GitHubPullRequestApi.of({
+    readCi: Effect.fn("GitHubPullRequestApi.readCi")(function* (input) {
+      const { owner, name } = parseRepositorySelector(input.repository);
+      const root = `repos/${owner}/${name}/actions`;
+      const path =
+        input.kind === "job"
+          ? `${root}/jobs/${encodeURIComponent(input.id)}`
+          : `${root}/runs/${encodeURIComponent(input.id)}${input.attempt === undefined ? "" : `/attempts/${input.attempt}`}`;
+      const result = yield* revalidatedRestRead({
+        cwd: input.cwd,
+        host: input.host,
+        operation: "readCi",
+        path,
+        decode: decodeCiStatus,
+      });
+      return {
+        kind: input.kind,
+        id: String(result.id),
+        name: result.name ?? `Workflow run ${result.id}`,
+        url: result.html_url,
+        status: result.status,
+        conclusion: result.conclusion,
+        sha: result.head_sha,
+        attempt: result.run_attempt ?? 1,
+        finished: result.status === "completed",
+      };
+    }),
     withVerifiedCredential,
     revalidateChecks,
     getRoutingIdentity,
