@@ -20,6 +20,7 @@ const FILE_BATCH_SIZE = 4;
 
 export function useReviewFilePatches({
   enabled = true,
+  selectedPath = null,
   environmentId,
   cwd,
   source,
@@ -31,6 +32,7 @@ export function useReviewFilePatches({
   startsFolded,
 }: {
   enabled?: boolean;
+  selectedPath?: string | null;
   environmentId: EnvironmentId | undefined;
   cwd: string | undefined;
   source: ReviewDiffPreviewSource | null;
@@ -62,12 +64,12 @@ export function useReviewFilePatches({
   const batchEnd = (start: number) =>
     start + Math.max(FILE_BATCH_SIZE, readsGroups ? reviewFileGroupSize(files.slice(start)) : 0);
   const fitsOneRead = readsGroups && reviewFileGroupSize(files) === files.length;
-  const automaticPaths = files
+  const automaticPaths = selectedPath ? [selectedPath] : files
     .slice(0, startsFolded && fitsOneRead ? files.length : FILE_BATCH_SIZE)
     .map((file) => file.path);
   const [requested, setRequested] = useState(() => ({ scope, paths: automaticPaths }));
   const previousPaths = requested.scope === scope ? requested.paths : [];
-  const paths = new Set([...previousPaths, ...automaticPaths]);
+  const paths = new Set(selectedPath ? [selectedPath] : [...previousPaths, ...automaticPaths]);
   if (requested.scope !== scope || paths.size !== previousPaths.length) {
     setRequested({ scope, paths: [...paths] });
   }
@@ -95,7 +97,7 @@ export function useReviewFilePatches({
   const selection = cache.selection(
     rows,
     queryAt,
-    paths.size === previousPaths.length ? previousPaths : [...paths],
+    paths.size === previousPaths.length && previousPaths.every((path) => paths.has(path)) ? previousPaths : [...paths],
     theme,
   );
   const queriedPatchesAtom = selection.atom;

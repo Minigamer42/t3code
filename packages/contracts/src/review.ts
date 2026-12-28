@@ -45,6 +45,7 @@ export const ReviewDiffPreviewInput = Schema.Struct({
   /** Attach per-file content fingerprints so patch caches survive unchanged refreshes. */
   includeFileFingerprints: Schema.optionalKey(Schema.Boolean),
   metadataOnly: Schema.optionalKey(Schema.Boolean),
+  fileListOnly: Schema.optionalKey(Schema.Boolean),
   file: Schema.optionalKey(ReviewDiffFileInput),
   /**
    * Files of one comparison, answered with one source each. A file with no source in the answer
@@ -110,6 +111,7 @@ export const ReviewDiffPreviewSource = Schema.Struct({
   diffHash: TrimmedNonEmptyString,
   truncated: Schema.Boolean,
   patchesDeferred: Schema.optionalKey(Schema.Boolean),
+  lineStatsDeferred: Schema.optionalKey(Schema.Boolean),
   files: Schema.optionalKey(Schema.Array(ReviewDiffFileStat)),
 });
 export type ReviewDiffPreviewSource = typeof ReviewDiffPreviewSource.Type;
