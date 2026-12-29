@@ -150,6 +150,7 @@ const AssetClaimsSchema = Schema.Union([
     kind: Schema.Literal("media-file-exact"),
     filePath: Schema.String,
     download: Schema.optionalKey(Schema.Boolean),
+    previewImages: Schema.optionalKey(Schema.Boolean),
     device: Schema.String,
     inode: Schema.String,
     expiresAt: Schema.Number,
@@ -487,6 +488,12 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
         version: 1 as const,
         kind: "media-file-exact" as const,
         filePath: canonicalFile,
+        ...(!download &&
+        input.expectedCanonicalPath === undefined &&
+        requestedPath === canonicalFile &&
+        /\.html?$/i.test(canonicalFile)
+          ? { previewImages: true }
+          : {}),
         ...(download ? { download: true } : {}),
         ...opened.identity,
         expiresAt: input.expiresAt,
@@ -1132,7 +1139,8 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
   if (decodedPath === null) return null;
   const path = yield* Path.Path;
   if (claims.kind === "media-file-exact") {
-    if (decodedPath !== path.basename(claims.filePath)) return null;
+    const dependency = decodedPath !== path.basename(claims.filePath);
+    if (dependency && (!claims.previewImages || claims.download)) return null;
     const canonicalFile = yield* resolveCanonicalFile(claims.filePath).pipe(
       Effect.tapError((cause) =>
         Effect.logError("Failed to resolve canonical media path.", {
@@ -1153,6 +1161,31 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       ),
       Effect.orElseSucceed(() => null),
     );
+    if (file && dependency) {
+      // Keep the entry pinned above. Only open raster images beneath its actual folder.
+      const extension = path.extname(decodedPath).toLowerCase();
+      const imageMimeType = hostPreviewMimeTypeFromExtension(extension);
+      if (
+        !imageMimeType ||
+        !HEADER_IMAGE_EXTENSIONS.has(extension) ||
+        !isPreviewDependencyPath(decodedPath, path) ||
+        /[\\:]/.test(decodedPath) ||
+        path.isAbsolute(decodedPath)
+      )
+        return null;
+      const imagePath = path.join(path.dirname(canonicalFile), decodedPath);
+      const isServerInternalPath = yield* makeIsServerInternalPath;
+      if (yield* isServerInternalPath(imagePath)) return null;
+      // openMediaFile rejects noncanonical paths, including symlinked subfolders.
+      const image = yield* openMediaFile(imagePath).pipe(Effect.orElseSucceed(() => null));
+      if (!image || !(yield* readImageDimensionsFromOpenFile(imagePath, image))) return null;
+      return {
+        kind: "file",
+        path: imagePath,
+        file: image,
+        mimeType: imageMimeType,
+      } satisfies ResolvedAsset;
+    }
     return file
       ? ({
           kind: "file",

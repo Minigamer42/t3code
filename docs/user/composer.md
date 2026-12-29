@@ -69,3 +69,10 @@ On web and desktop, **Settings → Chat → Screen reader announcements** reads 
 ## Read replies aloud
 
 In **Settings → Voice → Read aloud**, choose a device voice, download a model on the environment or select a paid provider. Cloud voices send reply text through your environment to that provider. Check local model licenses before commercial use. Choose **Read aloud** beside a reply to start or stop, or select text → **Read from here**. For dictation see [Voice input](./voice-input.md).
+
+File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
+
+## Files outside the workspace
+
+Following an agent's file link to a file outside the workspace opens it read-only. External HTML previews can load PNG, JPEG, GIF, and WebP images from the same folder and its subfolders. Hidden paths, symlinks, local scripts, and external stylesheets remain unavailable.
+
