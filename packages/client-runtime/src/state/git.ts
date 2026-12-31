@@ -11,8 +11,8 @@ import {
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { vcsCommandConcurrency, vcsCommandScheduler } from "./vcsCommandScheduler.ts";
-import { vcsRefsCacheStateAtom } from "./vcsRefInvalidation.ts";
-import { invalidateCachedVcsRefs } from "./vcsRefInvalidation.ts";
+import { vcsRefsCacheStateAtom, invalidateCachedVcsRefs } from "./vcsRefInvalidation.ts";
+
 import { persistQuery } from "./queryPersistence.ts";
 import type { createVcsActionManager } from "./vcsAction.ts";
 

@@ -6,8 +6,8 @@ import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "lucide-react
 import { Fragment, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { Atom } from "effect/reactivity";
-import { EnvironmentId } from "@t3tools/contracts";
-import { serverEnvironment } from "../../state/server";
+
+import { serverEnvironment, primaryServerKeybindingsAtom } from "../../state/server";
 
 import {
   handleHighlightedPinKeyDown,
@@ -18,7 +18,7 @@ import { useOrderWhileOpen } from "../../hooks/useOrderWhileOpen";
 import { shortcutLabelForCommand } from "../../keybindings";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
-import { primaryServerKeybindingsAtom } from "../../state/server";
+
 import { textDirection } from "../../textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon } from "../ProjectFavicon";

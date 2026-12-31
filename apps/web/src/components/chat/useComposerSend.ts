@@ -1,6 +1,10 @@
 import * as Equal from "effect/Equal";
 import { type M, useMessages, msg } from "gt-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  thrownErrorMessage,
+  wasBootstrapThreadDeleted,
+  wasLaunchThreadIdTaken,
+} from "@t3tools/client-runtime/errors";
 
 import {
   isClearComposerCommand,
@@ -38,7 +42,7 @@ import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { DEFAULT_MODEL } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { wasBootstrapThreadDeleted, wasLaunchThreadIdTaken } from "@t3tools/client-runtime/errors";
+
 import {
   declinePendingApprovals,
   sendApprovalFeedback,
@@ -54,7 +58,7 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { createModelSelection } from "@t3tools/shared/model";
-import { type SetStateAction, useLayoutEffect, useRef } from "react";
+import { type SetStateAction, useLayoutEffect, useRef, type Dispatch } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
@@ -66,7 +70,7 @@ import {
   type ComposerSubmissionIntent,
   collapseExpandedComposerCursor,
 } from "../../composer-logic";
-import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
+import { type ChatMessage, DEFAULT_INTERACTION_MODE, type SessionPhase } from "../../types";
 import { recordPromptSent } from "../GitHubStarPrompt";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
@@ -96,6 +100,8 @@ import {
   type DraftThreadEnvMode,
   useComposerDraftStore,
   DraftId,
+  type ComposerThreadTarget,
+  type DraftSessionState,
 } from "../../composerDraftStore";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import {
@@ -171,11 +177,9 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import type { Dispatch } from "react";
-import type { ComposerThreadTarget } from "../../composerDraftStore";
+
 import type { ProviderInstanceEntry } from "../../providerInstances";
-import type { SessionPhase } from "../../types";
-import type { DraftSessionState } from "../../composerDraftStore";
+
 import { draftSendGroup } from "../../lib/draftThreadGroup";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";

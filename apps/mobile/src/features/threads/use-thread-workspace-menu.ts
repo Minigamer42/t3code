@@ -1,9 +1,6 @@
 import { useState } from "react";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { fileBasename } from "@t3tools/shared/path";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";

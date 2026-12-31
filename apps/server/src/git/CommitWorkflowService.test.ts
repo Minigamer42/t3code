@@ -1,15 +1,10 @@
 import { describe, expect, it, vi } from "@effect/vitest";
-import {
-  CommandId,
-  ProjectId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ServerSettings,
-  type ServerProvider,
-  ThreadId,
-  type GitStartCommitWorkflowInput,
-  type VcsStatusResult,
-} from "@t3tools/contracts";
+import { CommandId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type ServerSettings } from "@t3tools/contracts/settings";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { type GitStartCommitWorkflowInput } from "@t3tools/contracts/gitCommitWorkflow";
+import { type VcsStatusResult } from "@t3tools/contracts/git";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

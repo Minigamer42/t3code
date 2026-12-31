@@ -1,10 +1,10 @@
+import { GitManagerError } from "@t3tools/contracts/git";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import {
-  GitManagerError,
-  CommandId,
   GitStartCommitWorkflowInput,
   type GitStartCommitWorkflowResult,
   type GitCancelCommitWorkflowInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gitCommitWorkflow";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

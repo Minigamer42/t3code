@@ -176,7 +176,7 @@ layer("GitLabPullRequestCli.layer", (it) => {
       expect(result.approvers.size).toBe(101);
       expect(result.approvers.has("last")).toBe(true);
       expect(result.approvalHeadSha).toBe("head");
-    }).pipe(Effect.provide(layerTest)),
+    }),
   );
 
   it.effect("reads the exact job without normalizing optional failures or following retries", () =>

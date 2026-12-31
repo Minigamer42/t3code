@@ -1,4 +1,8 @@
-import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  errorDisplayMessage,
+  thrownErrorMessage,
+  safeErrorLogAttributes,
+} from "@t3tools/client-runtime/errors";
 import { environmentSession } from "../state/session";
 import { useRef, useSyncExternalStore, use } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
@@ -20,7 +24,7 @@ import {
   type EnvironmentIdentificationMode,
   type UnifiedSettings,
 } from "@t3tools/contracts/settings";
-import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
+
 import {
   isAtomCommandInterrupted,
   runAtomCommand,

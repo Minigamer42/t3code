@@ -6,16 +6,17 @@ import {
   scoreThreadSearch,
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
-import { isThreadWatching } from "./threadInbox.ts";
-
-import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
-import type { EnvironmentThreadShell } from "./models.ts";
-import type { OlderSettledScope } from "./olderSettledThreads.ts";
 import {
+  isThreadWatching,
   isThreadWorking,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "./threadInbox.ts";
+
+import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
+import type { EnvironmentThreadShell } from "./models.ts";
+import type { OlderSettledScope } from "./olderSettledThreads.ts";
+
 import {
   insertLead,
   threadSearchMatchKey,
@@ -301,8 +302,23 @@ export function partitionThreadList<T extends PartitionableThread>(
         !thread.group &&
         checkWorking(thread),
     });
-    const watchingThread = input.watchingShelfEnabled && ownSection !== "pinned" && ownSection !== "snoozed" && ownSection !== "settled" && thread.pendingBackgroundTasks !== undefined && isThreadWatching({ ...thread, pendingBackgroundTasks: thread.pendingBackgroundTasks });
-    pushToSection(watchingThread ? "watching" : ownSection, thread, pinned, active, working, snoozed, settled, watching);
+    const watchingThread =
+      input.watchingShelfEnabled &&
+      ownSection !== "pinned" &&
+      ownSection !== "snoozed" &&
+      ownSection !== "settled" &&
+      thread.pendingBackgroundTasks !== undefined &&
+      isThreadWatching({ ...thread, pendingBackgroundTasks: thread.pendingBackgroundTasks });
+    pushToSection(
+      watchingThread ? "watching" : ownSection,
+      thread,
+      pinned,
+      active,
+      working,
+      snoozed,
+      settled,
+      watching,
+    );
   }
 
   placePinnedGroups(pinned, active);

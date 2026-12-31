@@ -1,4 +1,4 @@
-import { type UsageProviderKind, type UsageSummary } from "@t3tools/contracts";
+import { type UsageProviderKind, type UsageSummary } from "@t3tools/contracts/usage";
 import {
   GENERATION_SPEED_DESCRIPTION,
   formatGenerationSpeed,

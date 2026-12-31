@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { resolveChangeRequestLinkTarget } from "@t3tools/client-runtime/change-request-links";
 import { type AtomCommandResult, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -17,16 +18,17 @@ import {
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type {
-  GitRunStackedActionResult,
-  VcsListRefsInput,
-  VcsRef,
-  VcsStatusResult,
+import {
+  type GitRunStackedActionResult,
+  type VcsListRefsInput,
+  type VcsRef,
+  type VcsStatusResult,
+  GitManagerError,
 } from "@t3tools/contracts/git";
 import { resolveAutoFeatureBranchName, sanitizeNewRefName } from "@t3tools/shared/git";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { GitManagerError } from "@t3tools/contracts/git";
+
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { msg, select } from "gt-i18n";
@@ -52,7 +54,7 @@ import {
   threadEnvironment,
 } from "../../../state/threads.ts";
 import { vcsActionManager, vcsEnvironment } from "../../../state/vcs.ts";
-import { confirmAlert, hideToast, showAlert, showToast } from "../../../ui/uikit.ts";
+import { confirmAlert, showAlert, showToast } from "../../../ui/uikit.ts";
 
 const isGitManagerError = Schema.is(GitManagerError);
 
@@ -158,6 +160,23 @@ function failureMessage(result: AtomCommandResult<unknown, unknown>, fallback: s
   return commandError(result) ?? fallback;
 }
 
+function trackVcsAction<A, E>(
+  registry: Parameters<typeof vcsActionManager.track>[0],
+  target: Parameters<typeof vcsActionManager.track>[1],
+  input: Parameters<typeof vcsActionManager.track>[2],
+  action: () => Promise<AtomCommandResult<A, E>>,
+) {
+  return Effect.runPromiseExit(
+    vcsActionManager.track(registry, target, input, () =>
+      Effect.promise(action).pipe(
+        Effect.flatMap((result) =>
+          result._tag === "Success" ? Effect.succeed(result.value) : Effect.failCause(result.cause),
+        ),
+      ),
+    ),
+  ).then(AsyncResult.fromExit);
+}
+
 async function refreshStatus(
   target: ThreadGitTarget,
   options?: { readonly quiet?: boolean; readonly cwd?: string },
@@ -172,7 +191,7 @@ async function refreshStatus(
     );
   const result = options?.quiet
     ? await execute()
-    : await vcsActionManager.track(
+    : await trackVcsAction(
         appAtomRegistry,
         { environmentId: target.environmentId, cwd },
         { operation: "refresh_status", label: m(msg("Refreshing source control status")) },
@@ -210,7 +229,7 @@ async function mutate<T>(
   const result =
     options?.managedExternally === true
       ? await execute()
-      : await vcsActionManager.track(
+      : await trackVcsAction(
           appAtomRegistry,
           { environmentId: target.environmentId, cwd: target.cwd },
           { operation, label },

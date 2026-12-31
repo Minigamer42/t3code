@@ -1,14 +1,10 @@
-import { PositiveInt, TrimmedNonEmptyString, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { GitCommandFailureReason, GitManagerFailureReason } from "@t3tools/contracts/git";
-import { PullRequestJob } from "@t3tools/contracts/pullRequest";
-import { CiWatchStatus } from "@t3tools/contracts/ci";
-import { ThreadEventCallback, ThreadEventWait } from "@t3tools/contracts/orchestrationV2";
 import {
-  OrchestratorMcpEnvironmentTarget,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts/orchestratorMcp";
-import { McpCapabilityUnavailableError } from "@t3tools/contracts/previewAutomation";
+  PullRequestJob,
+  PullRequestWatchUntil,
+  ThreadPullRequestLinkSource,
+} from "@t3tools/contracts/threadPullRequest";
 import {
+  PullRequestOperationError,
   PullRequestCheck,
   PullRequestCommentKind,
   PullRequestChecksState,
@@ -23,15 +19,23 @@ import {
   PullRequestUnavailableError,
   PullRequestVisibility,
 } from "@t3tools/contracts/pullRequest";
+import { PositiveInt, TrimmedNonEmptyString, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { GitCommandFailureReason, GitManagerFailureReason } from "@t3tools/contracts/git";
+
+import { CiWatchStatus } from "@t3tools/contracts/ci";
+import { ThreadEventCallback, ThreadEventWait } from "@t3tools/contracts/orchestrationV2";
+import {
+  OrchestratorMcpEnvironmentTarget,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts/orchestratorMcp";
+import { McpCapabilityUnavailableError } from "@t3tools/contracts/previewAutomation";
+
 import {
   PullRequestReviewGuide,
   PullRequestReviewGuideRun,
 } from "@t3tools/contracts/pullRequestReviewGuide";
 import { SourceControlFailureReason } from "@t3tools/contracts/sourceControl";
-import {
-  PullRequestWatchUntil,
-  ThreadPullRequestLinkSource,
-} from "@t3tools/contracts/threadPullRequest";
+
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";

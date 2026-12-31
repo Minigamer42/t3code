@@ -101,8 +101,8 @@ import {
   ToolActivitySurface,
   ToolActivityIcon,
   ToolActivitySource,
+  ThreadTokenUsageSnapshot,
 } from "./providerRuntime.ts";
-import { ThreadTokenUsageSnapshot } from "./providerRuntime.ts";
 
 export const OrchestrationV2Actor = Schema.Literals(["user", "agent", "system"]);
 export type OrchestrationV2Actor = typeof OrchestrationV2Actor.Type;
@@ -4007,7 +4007,13 @@ export const OrchestrationV2Command = Schema.Union([
     expectedWorktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
     expectedBranch: Schema.optional(Schema.NullOr(GitRefName)),
     /** Resume this run's task in the same commit as the workspace change. */
-    continuation: Schema.optional(Schema.Struct({ messageId: MessageId, resumeRunId: RunId, text: Schema.optional(Schema.String) })),
+    continuation: Schema.optional(
+      Schema.Struct({
+        messageId: MessageId,
+        resumeRunId: RunId,
+        text: Schema.optional(Schema.String),
+      }),
+    ),
     /** Require an idle thread for an explicit workspace selection. */
     expectedIdle: Schema.optional(Schema.Boolean),
     /** Reject unless no message or run has landed on this thread. */

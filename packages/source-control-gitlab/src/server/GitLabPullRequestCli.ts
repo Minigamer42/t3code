@@ -1,4 +1,4 @@
-import type { PullRequestJob } from "@t3tools/contracts";
+import { type PullRequestJob } from "@t3tools/contracts/threadPullRequest";
 import { removeAgentCredits } from "@t3tools/source-control-core/server/mergeMessage";
 import { isCommitSha } from "@t3tools/source-control-core/server/pullRequestUtils";
 import {

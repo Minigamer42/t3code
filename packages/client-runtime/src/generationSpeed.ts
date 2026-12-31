@@ -3,11 +3,11 @@ import {
   type GenerationSpeed,
   type GenerationSpeedBucket,
   type GenerationSpeedHistory,
-  type OrchestrationV2ThreadProjection,
-  type RunId,
   type UsageProviderKind,
   type UsageSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
+import { type OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { type RunId } from "@t3tools/contracts/baseSchemas";
 import { isCompatibleUsageContractVersion } from "@t3tools/shared/usageMerge";
 
 export function generationTokensPerSecond(

@@ -3,7 +3,7 @@ import { CommitWorkflowForm } from "./CommitWorkflowForm";
 import { RewriteCommitMessagesForm } from "./RewriteCommitMessagesForm";
 import { Dialog, DialogDescription, DialogHeader, DialogPopup, DialogTitle } from "./ui/dialog";
 import { Radio, RadioGroup } from "./ui/radio-group";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 export function RewriteCommitsDialog(props: {
   readonly environmentId: EnvironmentId | null;

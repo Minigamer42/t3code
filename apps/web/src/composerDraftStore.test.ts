@@ -64,7 +64,7 @@ import {
   clearAllComposerDraftHistory,
   getOrCreateComposerDraftPayloads,
 } from "@t3tools/client-runtime/composer-editor/draft-history-cache";
-import { createMemoryStorage } from "./lib/storage";
+import { createMemoryStorage, createDeferredStorage } from "./lib/storage";
 
 import {
   COMPOSER_DRAFT_STORAGE_KEY,
@@ -101,7 +101,7 @@ import {
   threadContextRecord,
 } from "@t3tools/shared/composerContextReferences";
 import { formatTerminalContextReference, type TerminalContextDraft } from "./lib/terminalContext";
-import { createDeferredStorage } from "./lib/storage";
+
 import { questionAttachmentDraftId } from "./questionAttachments";
 
 function makeImage(input: {

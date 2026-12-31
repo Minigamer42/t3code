@@ -23,7 +23,7 @@ import {
   resolveProjectProviderInstanceEnabled,
   resolveReportedProviderEnabled,
 } from "@t3tools/contracts/settings";
-import { readEnvironmentScope } from "../../state/session";
+import { readEnvironmentScope, usePreparedConnection } from "../../state/session";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import {
@@ -79,7 +79,7 @@ import {
   SCHEDULED_TASK_SEND_MODES,
 } from "@t3tools/client-runtime/scheduled-task-send-mode";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import { usePreparedConnection } from "../../state/session";
+
 import { buildModelOptions } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { useProjects, useEnvironmentServerConfig } from "../../state/entities";

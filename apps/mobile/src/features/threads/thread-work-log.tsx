@@ -1,9 +1,39 @@
+import {
+  type ColorValue,
+  Animated as NativeAnimated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text as RNText,
+  useAnimatedValue,
+  View,
+} from "react-native";
+import { type ToolActivityIcon } from "@t3tools/contracts/providerRuntime";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
-import { CommandId, type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
-import { turnItemCanStopCommand } from "@t3tools/client-runtime/work-log/item-detail";
+import {
+  CommandId,
+  type EnvironmentId,
+  type RunId,
+  type ThreadId,
+  type TurnItemId,
+  MessageId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  type OrchestrationV2ProjectedTurnItem,
+  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  turnItemCanStopCommand,
+  isJsonToolText,
+  threadReadTarget,
+  toolArgumentLanguage,
+  toolCallLines,
+  turnItemOutputImages,
+  turnItemOutputText,
+} from "@t3tools/client-runtime/work-log/item-detail";
 import { uuidv4 } from "../../lib/uuid";
-import { ThreadSubagentGroup } from "./thread-subagent-group";
+
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import {
   WorkLogLabel,
@@ -41,28 +71,12 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import {
-  Animated as NativeAnimated,
-  type ColorValue,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text as RNText,
-  useAnimatedValue,
-  View,
-} from "react-native";
+
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import type { AssetImageDimensions } from "@t3tools/contracts/assets";
-import {
-  type EnvironmentId,
-  type RunId,
-  type ThreadId,
-  type TurnItemId,
-  MessageId,
-} from "@t3tools/contracts/baseSchemas";
+
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@t3tools/contracts/orchestrationV2";
-import type { ToolActivityIcon } from "@t3tools/contracts/providerRuntime";
+
 import type { ServerSettings } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
@@ -70,7 +84,11 @@ import * as DateTime from "effect/DateTime";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { serverEnvironment } from "../../state/server";
-import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
+import {
+  environmentThreadDetails,
+  threadEnvironment,
+  environmentThreadShells,
+} from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
@@ -98,14 +116,7 @@ import {
   type WorkRowCopyRequest,
   workEntryRowLabel,
 } from "@t3tools/client-runtime/work-log/thread-feed";
-import {
-  isJsonToolText,
-  threadReadTarget,
-  toolArgumentLanguage,
-  toolCallLines,
-  turnItemOutputImages,
-  turnItemOutputText,
-} from "@t3tools/client-runtime/work-log/item-detail";
+
 import { useTurnItemDetail } from "../../state/queries";
 import {
   resolveThreadWorkGroupInitialScroll,
@@ -135,7 +146,7 @@ import Animated, {
 import { useAssetUrl } from "../../state/assets";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
-import { environmentThreadShells } from "../../state/threads";
+
 import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";

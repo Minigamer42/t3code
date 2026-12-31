@@ -1,4 +1,6 @@
-import type { EnvironmentId, GitStackManageInput, VcsStatusResult } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type GitStackManageInput } from "@t3tools/contracts/gitStack";
+import { type VcsStatusResult } from "@t3tools/contracts/git";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useState } from "react";
 import { Alert, Linking, Pressable, View } from "react-native";

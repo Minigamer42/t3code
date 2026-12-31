@@ -1,4 +1,8 @@
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import {
+  type ScopedProjectRef,
+  type ScopedThreadRef,
+  type EnvironmentMachineKind,
+} from "@t3tools/contracts/environment";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import {
@@ -31,7 +35,7 @@ import {
   type AddProjectRemoteSourceReadiness,
 } from "@t3tools/client-runtime/operations/projects";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef, EnvironmentMachineKind } from "@t3tools/contracts/environment";
+
 import type { FilesystemBrowseEntry } from "@t3tools/contracts/filesystem";
 import {
   type KeybindingCommand,

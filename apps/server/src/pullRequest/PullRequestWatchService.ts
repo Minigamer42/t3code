@@ -1,12 +1,18 @@
+import {
+  isActivePullRequestJob,
+  type PullRequestJob,
+  type PullRequestWatchUntil,
+} from "@t3tools/contracts/threadPullRequest";
+
 import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type {
-  PullRequestChecksState,
-  PullRequestUnavailableError,
+import {
+  type PullRequestChecksState,
+  type PullRequestUnavailableError,
+  type PullRequestOperationError,
 } from "@t3tools/contracts/pullRequest";
-import type { PullRequestWatchUntil } from "@t3tools/contracts/threadPullRequest";
+
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { isActivePullRequestJob, type PullRequestJob, type PullRequestOperationError } from "@t3tools/contracts/pullRequest";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

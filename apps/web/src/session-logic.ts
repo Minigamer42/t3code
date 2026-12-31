@@ -1,4 +1,11 @@
-import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
+import { type TurnDiffSummary, isImageAttachment, type ChatAttachment, type ChatMessage, type ProposedPlan, type SessionPhase } from "./types";
+
+import {
+  type ThreadStructure,
+  type ThreadStructureRuntime,
+  type ThreadRunSummary,
+  type ThreadRuntimeSummary,
+} from "@t3tools/client-runtime/state/shell";
 import { mSource, msg, plural, part } from "gt-react";
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import type { AssetResource } from "@t3tools/contracts/assets";
@@ -43,21 +50,14 @@ import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
-import type { ThreadRunSummary, ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
+
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import {
   turnItemIsWithdrawnReply,
   turnItemIsWorkspacePreparation,
 } from "@t3tools/client-runtime/state/turn-item-presentation";
 
-import {
-  isImageAttachment,
-  type ChatAttachment,
-  type ChatMessage,
-  type ProposedPlan,
-  type SessionPhase,
-  type TurnDiffSummary,
-} from "./types";
+
 import type { MessageResolver } from "./i18n/messages";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";

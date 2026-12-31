@@ -6,12 +6,10 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
-  type RuntimeMode,
-  type ProviderInteractionMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode, type ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import {
   decodeJsonReply,

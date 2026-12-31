@@ -1,3 +1,9 @@
+import {
+  ThreadEventCallback,
+  ThreadEventWaitRegistration,
+  OrchestrationV2DispatchCommandResult,
+} from "@t3tools/contracts/orchestrationV2";
+
 import { graphemePrefix } from "@t3tools/shared/graphemes";
 
 import {
@@ -12,9 +18,6 @@ import {
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   OrchestratorMcpFailure,
-  ThreadEventCallback,
-  ThreadEventWaitRegistration,
-  OrchestrationV2DispatchCommandResult,
   OrchestratorMcpThreadListResult,
   OrchestratorMcpThreadPullRequest,
   OrchestratorMcpThreadReadResult,

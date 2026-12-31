@@ -55,8 +55,8 @@ import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { useNavigation, useRoute } from "nitro-ui-navigation";
-import type { StackNavigationProp } from "nitro-ui-navigation";
+import { useNavigation, useRoute, type StackNavigationProp } from "nitro-ui-navigation";
+
 import { Text, TextInput, View } from "nitro-ui-renderer";
 
 import { m as mNow, type MessageResolver, useLocale, useMessages } from "../../i18n/messages.ts";

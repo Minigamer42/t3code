@@ -1,3 +1,19 @@
+import {
+  type ColorValue,
+  Image,
+  ScrollView,
+  Platform,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text as RNText,
+  useWindowDimensions,
+  View,
+  type ViewInstance,
+} from "react-native";
 import type { AppLinkContext } from "@t3tools/client-runtime/app-links";
 import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
@@ -107,7 +123,7 @@ import {
   runGenerationSpeedLabel,
   GENERATION_SPEED_DESCRIPTION,
 } from "@t3tools/client-runtime/generation-speed";
-import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
+
 import {
   IDLE_COMPACTING_LABELS,
   fileQuotePreview,
@@ -181,22 +197,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import {
-  Image,
-  ScrollView,
-  Platform,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Pressable,
-  Share,
-  StyleSheet,
-  Text as RNText,
-  type ColorValue,
-  useWindowDimensions,
-  View,
-  type ViewInstance,
-} from "react-native";
+
 import { Image as ExpoImage } from "expo-image";
 import { useResolveClassNames } from "uniwind";
 import { useReduceMotionEnabled } from "../../lib/appState";
@@ -447,9 +448,7 @@ import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { openSettings } from "../settings/settings-navigation";
 import { loopbackUrlForDevice } from "../browser/browserTabs";
 import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
-import {
-  THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
-} from "./threadFeedEndFollow";
+import { THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
@@ -4611,7 +4610,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     syncing: props.syncing,
     setupDetailsOpen,
     latestRunStatus: props.latestRun?.status,
-    runlessWorkActive: props.runlessWorkActive,
     disclosureLayout,
     canCiteInThread: props.canCiteInThread,
     onCiteAssistantText: props.onCiteAssistantText,
@@ -5533,7 +5531,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             formatMessageTime,
             environmentId: props.environmentId,
             latestRun: props.latestRun,
-            runlessWorkActive: props.runlessWorkActive,
             dispatchingMessageId: props.dispatchingMessageId,
             pendingFoldMessageId,
             setupFoldRowId,

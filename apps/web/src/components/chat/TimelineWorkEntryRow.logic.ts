@@ -1,8 +1,9 @@
+import { toolGroupAction } from "@t3tools/client-runtime/work-log/presentation";
 import { mSource, msg } from "gt-react";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
-import { isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
+
 import {
   formatWorkspaceRelativePath,
   formatWorkspaceAbsolutePath,

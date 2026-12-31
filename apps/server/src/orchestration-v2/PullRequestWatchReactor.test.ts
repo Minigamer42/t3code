@@ -1,3 +1,4 @@
+import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -1770,7 +1771,9 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       ).pipe(
         Effect.provide(
           Layer.mergeAll(
-            pullRequestServiceTestLayer({ refreshAfterTurn: () => Effect.void }),
+            Layer.mock(PullRequestService.PullRequestService)({
+              refreshAfterTurn: () => Effect.void,
+            }),
             NodeCrypto.layer,
           ),
         ),

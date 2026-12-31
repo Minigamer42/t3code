@@ -1,7 +1,8 @@
 import { Textarea } from "~/components/ui/textarea";
 import { useEnvironmentQuery } from "~/state/query";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, GitRewriteableCommit } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type GitRewriteableCommit } from "@t3tools/contracts/git";
 import { useRef, useState, type ReactNode } from "react";
 import { useAtomValue } from "@effect/atom-react";
 

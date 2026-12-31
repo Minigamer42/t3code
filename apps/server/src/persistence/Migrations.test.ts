@@ -20,7 +20,12 @@ import {
 } from "@t3tools/shared/databaseMigrationLog";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
-import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
+import {
+  BUILD_MIGRATION_HEAD,
+  checkMigrationHistory,
+  migrationManifest,
+  runMigrations,
+} from "./Migrations.ts";
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
 const newerMigrationId = BUILD_MIGRATION_HEAD + 1;
@@ -42,6 +47,23 @@ const v2TableCount = Effect.gen(function* () {
 });
 
 describe("runMigrations", () => {
+  it("recognizes only the fork's original terminal migration before replaying upstream", () => {
+    const prefix = migrationManifest.filter(([id]) => id < 160).map(([id, name]) => ({ id, name }));
+    const legacy = [...prefix, { id: 160, name: "ScheduledTaskRunMissed" }];
+    const checked = checkMigrationHistory(legacy);
+    assert.isUndefined(checked.reason);
+    assert.equal(checked.latest, 159);
+    assert.isTrue(checked.relocatedForkMigration);
+    assert.isFalse(checked.preview);
+    assert.isDefined(
+      checkMigrationHistory([...prefix, { id: 160, name: "UnrecognizedMigration" }]).reason,
+    );
+    assert.isDefined(
+      checkMigrationHistory([...legacy, { id: 161, name: "UnrecognizedMigration" }]).reason,
+    );
+    assert.equal(legacy.at(-1)?.id, 160);
+  });
+
   it.effect("refuses to start when another migration took a V2 id", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

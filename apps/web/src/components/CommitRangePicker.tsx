@@ -1,4 +1,4 @@
-import type { GitRewriteableCommit } from "@t3tools/contracts";
+import { type GitRewriteableCommit } from "@t3tools/contracts/git";
 
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/button";

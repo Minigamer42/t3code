@@ -1,9 +1,8 @@
 import {
   SourceControlProviderError,
   SourceControlProviderKind,
-  type CiJob,
-  type CiPipelineExpectation,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
+import { type CiJob, type CiPipelineExpectation } from "@t3tools/contracts/ci";
 import type * as Provider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as Effect from "effect/Effect";
 import * as Cache from "effect/Cache";

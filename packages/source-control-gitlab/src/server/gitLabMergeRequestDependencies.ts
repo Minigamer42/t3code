@@ -1,8 +1,8 @@
+import { PositiveInt } from "@t3tools/contracts/baseSchemas";
 import {
-  PositiveInt,
   SourceControlProviderError,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import type * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

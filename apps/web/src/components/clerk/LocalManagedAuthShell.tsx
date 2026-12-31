@@ -4,7 +4,7 @@ import { useAuth, useClerk } from "@clerk/react";
 import { InternalClerkProvider } from "@clerk/react/internal";
 import { clerkFrontendApiUrlFromPublishableKey } from "@t3tools/shared/relayAuth";
 import { useState, type ReactNode, type ComponentProps } from "react";
-import { AuthRelayWriteScope } from "@t3tools/contracts";
+import { AuthRelayWriteScope } from "@t3tools/contracts/auth";
 
 import { ConnectAuthProvider } from "../../cloud/connectAuth";
 import {

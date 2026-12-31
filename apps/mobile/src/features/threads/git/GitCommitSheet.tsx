@@ -1,6 +1,6 @@
 import { useCreateFeatureBranchOnMain } from "../../../state/use-main-ref-action";
 import { useDebouncedValue } from "../../../state/queries";
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { gitEnvironment } from "../../../state/git";
 import { useAtomCommand } from "../../../state/use-atom-command";
@@ -502,7 +502,9 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
               accessibilityLabel={gt`Group by directory`}
               value={groupByDirectory}
               disabled={!AsyncResult.isSuccess(preferences)}
-              onValueChange={(value) => { void savePreferences({ gitFilesGroupByDirectory: value }); }}
+              onValueChange={(value) => {
+                void savePreferences({ gitFilesGroupByDirectory: value });
+              }}
             />
           </View>
         )}

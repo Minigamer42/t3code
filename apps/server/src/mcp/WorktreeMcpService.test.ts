@@ -21,7 +21,6 @@ import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
@@ -50,7 +49,6 @@ import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import type * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
@@ -631,12 +629,16 @@ describe("t3_worktree_handoff_existing", () => {
         },
       });
       const service = yield* resolveService(harness);
-      const result = yield* service.handoffExisting(harness.scope, {
-        worktreePath: target,
-        ...(input.continuationPrompt === undefined
-          ? {}
-          : { continuationPrompt: input.continuationPrompt }),
-      });
+      const result = yield* service.handoffExisting(
+        harness.scope,
+        {
+          worktreePath: target,
+          ...(input.continuationPrompt === undefined
+            ? {}
+            : { continuationPrompt: input.continuationPrompt }),
+        },
+        RunId.make("run:handoff-caller"),
+      );
       expect(result).toMatchObject({
         worktreePath: target === projectRoot ? null : target,
         branch: "dev",
@@ -673,10 +675,14 @@ describe("t3_worktree_handoff_existing", () => {
         git: { listWorktrees: () => git.listWorktrees({ cwd }) },
       });
       const service = yield* resolveService(harness);
-      const attached = yield* service.handoffExisting(harness.scope, {
-        worktreePath: target,
-        continuationPrompt: "Verify my lease, then continue the task.",
-      });
+      const attached = yield* service.handoffExisting(
+        harness.scope,
+        {
+          worktreePath: target,
+          continuationPrompt: "Verify my lease, then continue the task.",
+        },
+        RunId.make("run:handoff-caller"),
+      );
       expect(attached).toMatchObject({
         worktreePath: target,
         branch: null,
@@ -699,10 +705,14 @@ describe("t3_worktree_handoff_existing", () => {
         git: { listWorktrees: () => git.listWorktrees({ cwd }) },
       });
       const returningService = yield* resolveService(returning);
-      const returned = yield* returningService.handoffExisting(returning.scope, {
-        worktreePath: projectRoot,
-        continuationPrompt: "Release my lease after checking cleanup.",
-      });
+      const returned = yield* returningService.handoffExisting(
+        returning.scope,
+        {
+          worktreePath: projectRoot,
+          continuationPrompt: "Release my lease after checking cleanup.",
+        },
+        RunId.make("run:handoff-caller"),
+      );
       expect(returned.worktreePath).toBeNull();
       expect(returned.branch).toBe("main");
       expect(returning.dispatch).toHaveBeenCalledWith(
@@ -734,7 +744,11 @@ describe("t3_worktree_handoff_existing", () => {
     return Effect.gen(function* () {
       const service = yield* resolveService(harness);
       const result = yield* Effect.exit(
-        service.handoffExisting(harness.scope, { worktreePath: "/other/project" }),
+        service.handoffExisting(
+          harness.scope,
+          { worktreePath: "/other/project" },
+          RunId.make("run:handoff-caller"),
+        ),
       );
       expectTypedFailure(result, { code: "invalid_request" });
       expect(harness.dispatch).not.toHaveBeenCalled();
@@ -746,7 +760,11 @@ describe("t3_worktree_handoff_existing", () => {
     return Effect.gen(function* () {
       const service = yield* resolveService(harness);
       const result = yield* Effect.exit(
-        service.handoffExisting(harness.scope, { worktreePath: "/shared" }),
+        service.handoffExisting(
+          harness.scope,
+          { worktreePath: "/shared" },
+          RunId.make("run:handoff-caller"),
+        ),
       );
       expectTypedFailure(result, { code: "capability_denied" });
       expect(harness.dispatch).not.toHaveBeenCalled();
@@ -768,7 +786,11 @@ describe("t3_worktree_handoff_existing", () => {
       });
       const service = yield* resolveService(harness);
       const first = yield* service
-        .handoffExisting(harness.scope, { worktreePath: "/shared" })
+        .handoffExisting(
+          harness.scope,
+          { worktreePath: "/shared" },
+          RunId.make("run:handoff-caller"),
+        )
         .pipe(Effect.exit, Effect.forkChild);
       yield* Deferred.await(entered);
       const second = yield* Effect.exit(

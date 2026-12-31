@@ -1,3 +1,10 @@
+import {
+  managedSettingReason,
+  planMobileScopedSettingsClear,
+  planServerSettingsWrites,
+  uniformMobileSetting,
+  type ScopedMobileSettingsTarget,
+} from "./settings-scoped-server";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { NumberField } from "../../components/ui/NumberField";
@@ -70,13 +77,7 @@ import type { SettingsTarget } from "./settings-environment-filter";
 import { TextSettingRow, TextSettingSheet } from "./TextSetting";
 import { useScopedSettingsTargets } from "./useScopedSettingsTargets";
 import { useSettingsWriter } from "./useSettingsWriter";
-import {
-  managedSettingReason,
-  planMobileScopedSettingsClear,
-  planServerSettingsWrites,
-  uniformMobileSetting,
-  type ScopedMobileSettingsTarget,
-} from "./settings-scoped-server";
+
 import { MERGE_METHODS } from "../pull-requests/pullRequestActions";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
@@ -200,13 +201,6 @@ const STREAMING_CHOICES: ReadonlyArray<{
 
 /** Null reuses the method last picked on the device. */
 const DEFAULT_MERGE_METHODS = [null, "merge", "squash", "rebase"] as const;
-function planServerSettingsWrites(
-  targets: readonly ScopedMobileSettingsTarget[],
-  projectSelected: boolean,
-  patch: ServerSettingsPatch,
-) {
-  return planMobileScopedSettingsPatch(targets, projectSelected, patch);
-}
 
 export function SettingsThreadsRouteScreen() {
   return <ServerSettingsDetail page="threads" />;
@@ -579,7 +573,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 </SettingsSection>
                 <SettingsSection title={gt`Automatic continuation`}>
-                  <SettingSwitch page={settingsPage} setting="automaticContinuationEnabled"
+                  <SettingSwitch
+                    page={settingsPage}
+                    setting="automaticContinuationEnabled"
                     icon="arrow.clockwise"
                     label={gt`Continue unfinished work`}
                     description={gt`Use the text generation model to detect premature stops and continue unfinished work. Enabled by default.`}

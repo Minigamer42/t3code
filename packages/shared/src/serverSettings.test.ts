@@ -71,6 +71,7 @@ describe("fallbackTextGenerationModelSelection", () => {
   it.each(["claude_work"])("uses the configured driver's text model for %s", (id) => {
     const configured = ProviderInstanceId.make(id);
     const providerInstances = {
+      codex: { driver: ProviderDriverKind.make("codex"), enabled: true, config: {} },
       [configured]: { driver: ProviderDriverKind.make("claudeAgent"), config: {} },
     };
     const fallback = fallbackTextGenerationModelSelection(

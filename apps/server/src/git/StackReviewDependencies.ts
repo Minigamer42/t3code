@@ -1,4 +1,5 @@
-import { GitManagerError, type GitStackStatusResult } from "@t3tools/contracts";
+import { GitManagerError } from "@t3tools/contracts/git";
+import { type GitStackStatusResult } from "@t3tools/contracts/gitStack";
 import type * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

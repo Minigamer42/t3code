@@ -1,3 +1,18 @@
+import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import {
+  type OrchestrationV2Actor,
+  type OrchestrationV2CreationSource,
+  type OrchestrationV2ExecutionNode,
+  type OrchestrationV2GetTurnItemInput,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2RunAttempt,
+  type OrchestrationV2RunStatus,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2UserMessageInputIntent,
+  idleCompactionOf,
+  isCompactionCommandMessage,
+} from "@t3tools/contracts/orchestrationV2";
+
 import type { ThreadPendingApproval, ThreadPendingUserInput } from "../state/threadRequests.ts";
 import { getProjectionArrayReplacementIndex } from "../state/orchestrationV2Projection.ts";
 import type { CutOffRun, ThreadHistoryRow } from "../state/threadHistoryMerge.ts";
@@ -74,20 +89,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
-import {
-  type OrchestrationV2Actor,
-  type OrchestrationV2CreationSource,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2GetTurnItemInput,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2RunAttempt,
-  type OrchestrationV2RunStatus,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2UserMessageInputIntent,
-  idleCompactionOf,
-  isCompactionCommandMessage,
-} from "@t3tools/contracts/orchestrationV2";
+
 import {
   classifyToolActivity,
   collectToolFilePaths,
@@ -1198,8 +1200,11 @@ function toFeedActivity(
   const item = row.item;
   const toolPresentation = itemToolPresentation(item, resolve);
   const lifecyclePresentation = turnItemToolActivityPresentation(item);
-  const summary = lifecyclePresentation?.summary ?? itemSummary(item, toolPresentation, resolve, locale);
-  const detail = lifecyclePresentation?.detail ?? (item.type === "notification" ? null : itemPreview(item, resolve, locale));
+  const summary =
+    lifecyclePresentation?.summary ?? itemSummary(item, toolPresentation, resolve, locale);
+  const detail =
+    lifecyclePresentation?.detail ??
+    (item.type === "notification" ? null : itemPreview(item, resolve, locale));
   const createdAt = DateTime.formatIso(item.startedAt ?? item.updatedAt);
   const workEntry = {
     ...toWorkLogEntry(item, createdAt, summary, detail, resolve),

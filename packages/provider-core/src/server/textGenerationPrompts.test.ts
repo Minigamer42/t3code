@@ -1,8 +1,11 @@
-import { buildCommitMessagePrompt, buildCommitPlanPrompt } from "./textGenerationPrompts.ts";
+import {
+  buildCommitMessagePrompt,
+  buildCommitPlanPrompt,
+  buildPrContentPrompt,
+} from "./textGenerationPrompts.ts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildPrContentPrompt } from "./textGenerationPrompts.ts";
 import { normalizeCliError } from "./textGenerationUtils.ts";
 
 describe("normalizeCliError", () => {

@@ -1,5 +1,6 @@
 import { reportSteps, type ProgressReporter } from "./WorkflowProgress.ts";
-import { GitManagerError, type GitStartCommitWorkflowInput } from "@t3tools/contracts";
+import { GitManagerError } from "@t3tools/contracts/git";
+import { type GitStartCommitWorkflowInput } from "@t3tools/contracts/gitCommitWorkflow";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

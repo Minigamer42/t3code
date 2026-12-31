@@ -1,7 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Projects from "../orchestration-v2/ProjectStore.ts";
 import { expect, it } from "@effect/vitest";
-import { CiActivity, ThreadId, ProjectId, CommandId } from "@t3tools/contracts";
+import { CiActivity } from "@t3tools/contracts/ci";
+import { ThreadId, ProjectId, CommandId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { ChildProcessSpawner } from "effect/process";

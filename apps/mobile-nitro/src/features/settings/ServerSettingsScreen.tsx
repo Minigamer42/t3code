@@ -36,8 +36,8 @@ import {
 } from "@t3tools/contracts/settings";
 import { msg, part, plural, type Msg } from "gt-i18n";
 import { type ReactNode, useRef, useState } from "react";
-import { useNavigation, useRoute } from "nitro-ui-navigation";
-import type { StackNavigationProp } from "nitro-ui-navigation";
+import { useNavigation, useRoute, type StackNavigationProp } from "nitro-ui-navigation";
+
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";

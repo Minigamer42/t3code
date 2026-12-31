@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ScrollView, View } from "react-native";
 import { gitEnvironment } from "../../../state/git";
 import { useEnvironmentQuery } from "../../../state/query";

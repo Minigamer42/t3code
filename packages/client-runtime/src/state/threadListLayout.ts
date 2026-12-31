@@ -1,3 +1,11 @@
+import {
+  resolveThreadListStatus,
+  type ThreadListStatus,
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+  type ThreadListRowStatusInput,
+} from "./threadStatus.ts";
+
 // oxlint-disable effecttsgo/global-date -- list rows read the wall clock for labels and snooze menus.
 import {
   threadGroupRows,
@@ -62,13 +70,6 @@ import {
   type SnoozePreset,
 } from "./threadSettled.ts";
 import { resolveSettledThreadTimestamp, resolveThreadActivityTimestamp } from "./threadSort.ts";
-import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-  resolveThreadListStatus,
-  type ThreadListRowStatusInput,
-  type ThreadListStatus,
-} from "./threadStatus.ts";
 
 /** A queued or drafted task listed above the threads; each app brings its own shape. */
 export interface ThreadListPendingTask {
@@ -822,6 +823,8 @@ export interface ThreadListLayout {
   readonly hiddenSettledCount: number;
   /** The settled rows the shelf may list, before its visible limit. */
   readonly listedSettledThreads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly watchingCount: number;
+  readonly watchingShelfHeaderIndex: number | null;
   readonly workingCount: number;
   readonly workingShelfHeaderIndex: number | null;
   readonly snoozedCount: number;
@@ -875,6 +878,14 @@ export interface ThreadListWorkingShelfListItem {
   readonly disabled: boolean;
 }
 
+export interface ThreadListWatchingShelfListItem {
+  readonly type: "list-watching-shelf";
+  readonly key: "list-watching-shelf";
+  readonly count: number;
+  readonly expanded: boolean;
+  readonly disabled: boolean;
+}
+
 export interface ThreadListSnoozedShelfListItem {
   readonly type: "list-snoozed-shelf";
   readonly key: "list-snoozed-shelf";
@@ -915,6 +926,7 @@ export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendin
   | ThreadListPendingListItem<P>
   | ThreadListProjectFolderListItem
   | ThreadListProjectFolderMoreListItem
+  | ThreadListWatchingShelfListItem
   | ThreadListWorkingShelfListItem
   | ThreadListSnoozedShelfListItem
   | ThreadListSettledShelfListItem;
@@ -1049,6 +1061,13 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.expanded === item.expanded &&
         previous.disabled === item.disabled
       );
+    case "list-watching-shelf":
+      return (
+        previous.type === "list-watching-shelf" &&
+        previous.count === item.count &&
+        previous.expanded === item.expanded &&
+        previous.disabled === item.disabled
+      );
     case "list-snoozed-shelf":
       return (
         previous.type === "list-snoozed-shelf" &&
@@ -1122,6 +1141,9 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   readonly items: ReadonlyArray<ThreadListItem>;
   readonly pendingTasks: ReadonlyArray<P>;
   readonly projectFolders?: ThreadListLayout["projectFolders"];
+  readonly watchingCount?: number;
+  readonly watchingShelfExpanded?: boolean;
+  readonly watchingShelfHeaderIndex?: number | null;
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
   readonly workingShelfHeaderIndex?: number | null;
@@ -1196,7 +1218,10 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   const settledCount = input.settledCount ?? 0;
   const settledShelfHeaderIndex = input.settledShelfHeaderIndex ?? null;
   const snoozedEnd = settledShelfHeaderIndex ?? threadItems.length;
-  const workingEnd = snoozedShelfHeaderIndex ?? snoozedEnd;
+  const watchingCount = input.watchingCount ?? 0;
+  const watchingShelfHeaderIndex = input.watchingShelfHeaderIndex ?? null;
+  const watchingEnd = snoozedShelfHeaderIndex ?? snoozedEnd;
+  const workingEnd = watchingShelfHeaderIndex ?? watchingEnd;
   const activeEnd = workingShelfHeaderIndex ?? workingEnd;
   const shelfDisabled = input.shelfPreferencesLoading === true;
   const toGroupItem = (heading: ThreadListGroupHeading): ThreadListGroupListItem => ({
@@ -1233,6 +1258,16 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       disabled: shelfDisabled,
     });
     result.push(...section(workingShelfHeaderIndex, workingEnd, ["working"]));
+  }
+  if (watchingShelfHeaderIndex !== null && watchingCount > 0) {
+    result.push({
+      type: "list-watching-shelf",
+      key: "list-watching-shelf",
+      count: watchingCount,
+      expanded: input.watchingShelfExpanded === true,
+      disabled: shelfDisabled,
+    });
+    result.push(...section(watchingShelfHeaderIndex, watchingEnd, ["watching"]));
   }
   if (snoozedShelfHeaderIndex !== null && snoozedCount > 0) {
     result.push({
@@ -1290,6 +1325,7 @@ export function buildThreadListItems(input: {
   readonly settledLimit?: number;
   readonly now: string;
   readonly workingShelfEnabled?: boolean;
+  readonly watchingShelfExpanded?: boolean;
   readonly workingShelfExpanded?: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
   readonly isWorking?: (thread: EnvironmentThreadShell) => boolean;
@@ -1332,6 +1368,7 @@ export function buildThreadListItems(input: {
     delegatedUnderParent: input.delegatedUnderParent,
     queuedThreadKeys: input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined,
     workingShelfEnabled,
+    watchingShelfEnabled: true,
     sortActiveBySend: projectFolders !== null,
     isWorking: input.isWorking,
     inboxReturnAt: input.inboxReturnAt,
@@ -1383,6 +1420,8 @@ export function buildThreadListItems(input: {
       })),
       hiddenSettledCount: 0,
       listedSettledThreads: [],
+      watchingCount: 0,
+      watchingShelfHeaderIndex: null,
       workingCount: 0,
       workingShelfHeaderIndex: null,
       snoozedCount: 0,
@@ -1478,6 +1517,18 @@ export function buildThreadListItems(input: {
     { variant: "card", snoozed: false, pinned: false },
     input.workingShelfExpanded ? partition.workingThreads : null,
   );
+  const watchingShelfHeaderIndex = partition.watchingThreads.length > 0 ? items.length : null;
+  const watchingRows = input.watchingShelfExpanded
+    ? partition.watchingThreads
+    : partition.watchingThreads.filter(
+        (thread) => `${thread.environmentId}:${thread.id}` === selectedThreadKey,
+      );
+  push(
+    "watching",
+    watchingRows,
+    { variant: "card", snoozed: false, pinned: false },
+    input.watchingShelfExpanded ? partition.watchingThreads : null,
+  );
   const snoozedShelfHeaderIndex = shelves.snoozedCount > 0 ? items.length : null;
   push(
     "snoozed",
@@ -1501,6 +1552,8 @@ export function buildThreadListItems(input: {
     projectFolders: folders,
     hiddenSettledCount: shelves.hiddenSettledCount,
     listedSettledThreads: shelves.listedSettledThreads,
+    watchingCount: partition.watchingThreads.length,
+    watchingShelfHeaderIndex,
     workingCount: shelves.workingCount,
     workingShelfHeaderIndex,
     snoozedCount: shelves.snoozedCount,

@@ -1,86 +1,6 @@
-import type { PullRequestWatchInput } from "./tools.ts";
-import {
-  CommandId,
-  NonNegativeInt,
-  PositiveInt,
-  TrimmedNonEmptyString,
-  type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { GitCommandError, GitManagerError } from "@t3tools/contracts/git";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import type { ProviderApprovalPushHooks } from "@t3tools/contracts/providerPolicy";
 import {
-  type PullRequestActivity,
-  type PullRequestDetail,
-  type PullRequestDiffResult,
-  type PullRequestRef,
-  type PullRequestReviewCommentDraft,
-  type PullRequestCheck,
-  type PullRequestReviewThread,
-  type PullRequestState,
-  PullRequestListCursors,
-} from "@t3tools/contracts/pullRequest";
-import {
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-  type SourceControlFailureReason,
-  SourceControlProviderError,
-} from "@t3tools/contracts/sourceControl";
-import type {
-  PullRequestWatchUntil,
-  ThreadPullRequestLink,
-} from "@t3tools/contracts/threadPullRequest";
-import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
-import * as Cause from "effect/Cause";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Effect from "effect/Effect";
-import * as Result from "effect/Result";
-import * as FileSystem from "effect/FileSystem";
-import * as Base64Url from "effect/encoding/Base64Url";
-import * as Option from "effect/Option";
-import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
-
-import * as ServerConfig from "../../../config.ts";
-import * as GitManager from "../../../git/GitManager.ts";
-import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
-import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
-import { PULL_REQUEST_ENDED_CLOSING } from "../../../orchestration-v2/pullRequestWatch.ts";
-import * as ProjectService from "../../../project/ProjectService.ts";
-import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchService.ts";
-import {
-  namesPullRequest,
-  resolveBranchTarget,
-  resolveTarget,
-  type ResolvedTarget,
-} from "../../../pullRequest/pullRequestTarget.ts";
-import * as CiWatchService from "../../../ci/CiWatchService.ts";
-import { readThread } from "../../threadAccess.ts";
-import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
-import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
-import { reviewPositionsInPatch } from "../../../pullRequest/pullRequestReviewPosition.ts";
-import {
-  ownPullRequestRepositories,
-  pullRequestSyncKey,
-} from "../../../pullRequest/pullRequestSyncKey.ts";
-import { endedNote } from "../../../sourceControl/mergedListPage.ts";
-import { sourceControlDefinitions } from "../../../sourceControl/sourceControlDefinitions.ts";
-import {
-  normalizeThreadPullRequestKey,
-  resolveThreadPullRequestChains,
-  threadPullRequestKeyOf,
-  threadPullRequestKeysEqual,
-  threadPullRequestsOf,
-  visibleThreadPullRequests,
-} from "../../../sourceControl/threadPullRequests.ts";
-import * as ServerSettings from "../../../serverSettings.ts";
-import * as TaskFolders from "../../../workspace/TaskFolders.ts";
-import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
-import * as McpClientInput from "../../McpClientInput.ts";
-import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import * as McpToolAccess from "../../McpToolAccess.ts";
-import { threadNotFound } from "../../threadAccess.ts";
-import {
+  type PullRequestWatchInput,
   type ListThreadPullRequestsResult,
   PullRequestArtifactSelector,
   PullRequestCursorInvalidError,
@@ -107,6 +27,82 @@ import {
   OPENED_PULL_REQUEST_NEXT,
   UNLINKED_PULL_REQUEST_NEXT,
 } from "./tools.ts";
+import {
+  CommandId,
+  NonNegativeInt,
+  PositiveInt,
+  TrimmedNonEmptyString,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { GitCommandError, GitManagerError } from "@t3tools/contracts/git";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { ProviderApprovalPushHooks } from "@t3tools/contracts/providerPolicy";
+import {
+  type PullRequestActivity,
+  type PullRequestDetail,
+  type PullRequestDiffResult,
+  type PullRequestRef,
+  type PullRequestReviewCommentDraft,
+  type PullRequestCheck,
+  type PullRequestReviewThread,
+  type PullRequestState,
+  PullRequestListCursors,
+} from "@t3tools/contracts/pullRequest";
+import {
+  type SourceControlFailureReason,
+  SourceControlProviderError,
+} from "@t3tools/contracts/sourceControl";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+import * as Cause from "effect/Cause";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
+import * as FileSystem from "effect/FileSystem";
+import * as Base64Url from "effect/encoding/Base64Url";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+
+import * as ServerConfig from "../../../config.ts";
+import * as GitManager from "../../../git/GitManager.ts";
+import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
+import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
+import { PULL_REQUEST_ENDED_CLOSING } from "../../../orchestration-v2/pullRequestWatch.ts";
+import * as ProjectService from "../../../project/ProjectService.ts";
+import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchService.ts";
+import {
+  namesPullRequest,
+  resolveBranchTarget,
+  resolveTarget,
+  type ResolvedTarget,
+} from "../../../pullRequest/pullRequestTarget.ts";
+import * as CiWatchService from "../../../ci/CiWatchService.ts";
+import { readThread, threadNotFound } from "../../threadAccess.ts";
+import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
+import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
+import { reviewPositionsInPatch } from "../../../pullRequest/pullRequestReviewPosition.ts";
+import {
+  ownPullRequestRepositories,
+  pullRequestSyncKey,
+} from "../../../pullRequest/pullRequestSyncKey.ts";
+import { endedNote } from "../../../sourceControl/mergedListPage.ts";
+import { sourceControlDefinitions } from "../../../sourceControl/sourceControlDefinitions.ts";
+import {
+  normalizeThreadPullRequestKey,
+  resolveThreadPullRequestChains,
+  threadPullRequestKeyOf,
+  threadPullRequestKeysEqual,
+  threadPullRequestsOf,
+  visibleThreadPullRequests,
+} from "../../../sourceControl/threadPullRequests.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
+import * as TaskFolders from "../../../workspace/TaskFolders.ts";
+import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
+import * as McpClientInput from "../../McpClientInput.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as McpToolAccess from "../../McpToolAccess.ts";
+
 import { INLINE_PATCH_MAX_CHARS, patchFileName, patchFiles, savePatch } from "./patchFile.ts";
 import { shortenStatusComment } from "./shortenStatusComment.ts";
 

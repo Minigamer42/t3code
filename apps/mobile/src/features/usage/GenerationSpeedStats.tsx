@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import type { UsageSummary } from "@t3tools/contracts";
+import { type UsageSummary } from "@t3tools/contracts/usage";
 import {
   GENERATION_SPEED_DESCRIPTION,
   formatGenerationSpeed,

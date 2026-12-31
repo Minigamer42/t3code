@@ -1,3 +1,4 @@
+import { hasCloudPublicConfig } from "./hasCloudPublicConfig.ts";
 import {
   connectLoopbackRedirectUri,
   CONNECT_OAUTH_SCOPES,
@@ -16,7 +17,6 @@ import {
   buildTimeClerkCliOAuthClientId,
   buildTimeClerkPublishableKey,
   buildTimeRelayUrl,
-  hasCloudPublicConfig,
   readBuildTimeValue,
 } from "./hasCloudPublicConfig.ts";
 
@@ -207,11 +207,6 @@ export function makeCloudCliOAuthConfig({
     ),
   );
 }
-
-export const clerkPublishableKeyConfig = makePublicValueConfig(
-  "T3CODE_CLERK_PUBLISHABLE_KEY",
-  buildTimeClerkPublishableKey,
-);
 
 export const cloudCliOAuthConfig = makeCloudCliOAuthConfig();
 

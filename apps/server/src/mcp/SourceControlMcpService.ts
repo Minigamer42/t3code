@@ -1,15 +1,15 @@
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { type GitWorkflowProgress } from "@t3tools/contracts/gitWorkflowProgress";
 import {
-  CommandId,
-  OrchestratorMcpFailure,
-  type OrchestrationV2ThreadShell,
-  type GitWorkflowProgress,
   type GitListRewriteableCommitsResult,
   type VcsStatusResult,
-  type GitStackStatusResult,
   type GitRunStackedActionResult,
   type VcsPullResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import { type GitStackStatusResult } from "@t3tools/contracts/gitStack";
 import * as Schema from "effect/Schema";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

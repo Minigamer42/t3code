@@ -1,6 +1,22 @@
-import type { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@t3tools/contracts/orchestrationV2";
-import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
-import { canCreateStackLayer, canPublishManagedStack, getStackRestackRequired, getStackPushLabel, getStackHasMissingReviews } from "@t3tools/client-runtime/state/vcs";
+import {
+  type ThreadLinkedPullRequest,
+  type ThreadPullRequestLink,
+} from "@t3tools/contracts/threadPullRequest";
+
+import { type ReviewDiffPreviewSource } from "@t3tools/contracts/review";
+import {
+  canCreateStackLayer,
+  canPublishManagedStack,
+  getStackRestackRequired,
+  getStackPushLabel,
+  getStackHasMissingReviews,
+  changeRequestTerminologyFor,
+  type DefaultBranchActionDialogCopy,
+  type DefaultBranchConfirmableAction,
+  type GitActionIconName,
+  type GitDialogAction,
+  vcsActionLabelText,
+} from "@t3tools/client-runtime/state/vcs";
 import type { GitStackStatusResult } from "@t3tools/contracts/gitStack";
 import type {
   GitRunStackedActionResult,
@@ -8,9 +24,9 @@ import type {
   VcsStatusResult,
 } from "@t3tools/contracts/git";
 import type { PullRequestChangeBreakdown } from "@t3tools/contracts/pullRequest";
-import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
+
 import { summarizeChangedFiles } from "@t3tools/shared/changedFileKind";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { type ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
 import {
   threadPullRequestKeyOf,
   threadPullRequestsOf,
@@ -20,15 +36,6 @@ import { isTemporaryWorktreeBranch } from "@t3tools/shared/git";
 import { mSource, msg, select } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
-import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
-import {
-  changeRequestTerminologyFor,
-  type DefaultBranchActionDialogCopy,
-  type DefaultBranchConfirmableAction,
-  type GitActionIconName,
-  type GitDialogAction,
-  vcsActionLabelText,
-} from "@t3tools/client-runtime/state/vcs";
 
 export {
   requiresDefaultBranchConfirmation,

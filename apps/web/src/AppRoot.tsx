@@ -12,14 +12,14 @@ import { startGuideRunNotifications } from "./components/pullRequest/guide/PullR
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
 import { useStableCallback } from "./hooks/useStableCallback";
-import { appAtomRegistry } from "./rpc/atomRegistry";
+import { appAtomRegistry, AppAtomRegistryProvider } from "./rpc/atomRegistry";
 
 import { ElectronBrowserHost } from "./browser/ElectronBrowserHost";
 import { QuitHoldOverlay } from "./components/QuitHoldOverlay";
 import { Alert, AlertTitle } from "./components/ui/alert";
 import { Kbd } from "./components/ui/kbd";
 import { isMacPlatform } from "./lib/utils";
-import { AppAtomRegistryProvider } from "./rpc/atomRegistry";
+
 import type { AppRouter } from "./router";
 
 function AppNotifications({ router }: { readonly router: AppRouter }) {
@@ -91,12 +91,12 @@ function FullscreenExitHint() {
 // Keep webviews outside the router but inside its atom registry so route changes preserve them.
 export function AppRoot({ router }: { readonly router: AppRouter }) {
   return (
-      <AppAtomRegistryProvider>
-        <AppNotifications router={router} />
-        <RouterProvider router={router} />
-        <ElectronBrowserHost />
-        <QuitHoldOverlay />
-        {isElectron && !isMacPlatform(navigator.platform) ? <FullscreenExitHint /> : null}
-      </AppAtomRegistryProvider>
+    <AppAtomRegistryProvider>
+      <AppNotifications router={router} />
+      <RouterProvider router={router} />
+      <ElectronBrowserHost />
+      <QuitHoldOverlay />
+      {isElectron && !isMacPlatform(navigator.platform) ? <FullscreenExitHint /> : null}
+    </AppAtomRegistryProvider>
   );
 }

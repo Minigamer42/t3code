@@ -5,7 +5,10 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
+import {
+  type OrchestrationV2ShellSnapshot,
+  ORCHESTRATION_V2_WS_METHODS,
+} from "@t3tools/contracts/orchestrationV2";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -17,7 +20,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg } from "gt-i18n";
-import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 
 import { translatableMessage } from "../errors/translatable.ts";
 import { EnvironmentRpcUnavailableError, isLostTransportCause } from "../rpc/client.ts";
@@ -563,7 +565,16 @@ export function createThreadEnvironmentAtoms<R, E>(
       () => ThreadShellUpdates.settle,
     ),
     unsettle: optimistic.cancelQueued(
-      optimistic.wrap(optimistic.queueWhenOffline(commands.unsettle, (input) => ({ type: "unsettle", reason: input.reason, ...(input.restoreUnsettledAt === undefined ? {} : { restoreUnsettledAt: input.restoreUnsettledAt }) })), ThreadShellUpdates.unsettle),
+      optimistic.wrap(
+        optimistic.queueWhenOffline(commands.unsettle, (input) => ({
+          type: "unsettle",
+          reason: input.reason,
+          ...(input.restoreUnsettledAt === undefined
+            ? {}
+            : { restoreUnsettledAt: input.restoreUnsettledAt }),
+        })),
+        ThreadShellUpdates.unsettle,
+      ),
       "settle",
     ),
     snooze: optimistic.wrap(
@@ -574,14 +585,44 @@ export function createThreadEnvironmentAtoms<R, E>(
       ThreadShellUpdates.snooze,
     ),
     unsnooze: optimistic.cancelQueued(
-      optimistic.wrap(optimistic.queueWhenOffline(commands.unsnooze, () => ({ type: "unsnooze", reason: "user" })), () => ThreadShellUpdates.unsnooze),
+      optimistic.wrap(
+        optimistic.queueWhenOffline(commands.unsnooze, () => ({
+          type: "unsnooze",
+          reason: "user",
+        })),
+        () => ThreadShellUpdates.unsnooze,
+      ),
       "snooze",
     ),
     setAutoSettle: optimistic.wrap(commands.setAutoSettle, ThreadShellUpdates.setAutoSettle),
-    pin: optimistic.wrap(optimistic.queueWhenOffline(commands.pin, (input) => ({ type: "pin", ...(input.orderKey === undefined ? {} : { orderKey: input.orderKey }) })), ThreadShellUpdates.pin),
-    unpin: optimistic.cancelQueued(optimistic.wrap(optimistic.queueWhenOffline(commands.unpin, () => ({ type: "unpin" })), () => ThreadShellUpdates.unpin), "pin"),
-    reorderPin: optimistic.wrap(optimistic.queueWhenOffline(commands.reorderPin, (input) => ({ type: "reorderPin", orderKey: input.orderKey })), ThreadShellUpdates.reorderPin),
-    reorderActive: optimistic.wrap(optimistic.queueWhenOffline(commands.reorderActive, (input) => ({ type: "reorderActive", orderKey: input.orderKey })), ThreadShellUpdates.reorderActive),
+    pin: optimistic.wrap(
+      optimistic.queueWhenOffline(commands.pin, (input) => ({
+        type: "pin",
+        ...(input.orderKey === undefined ? {} : { orderKey: input.orderKey }),
+      })),
+      ThreadShellUpdates.pin,
+    ),
+    unpin: optimistic.cancelQueued(
+      optimistic.wrap(
+        optimistic.queueWhenOffline(commands.unpin, () => ({ type: "unpin" })),
+        () => ThreadShellUpdates.unpin,
+      ),
+      "pin",
+    ),
+    reorderPin: optimistic.wrap(
+      optimistic.queueWhenOffline(commands.reorderPin, (input) => ({
+        type: "reorderPin",
+        orderKey: input.orderKey,
+      })),
+      ThreadShellUpdates.reorderPin,
+    ),
+    reorderActive: optimistic.wrap(
+      optimistic.queueWhenOffline(commands.reorderActive, (input) => ({
+        type: "reorderActive",
+        orderKey: input.orderKey,
+      })),
+      ThreadShellUpdates.reorderActive,
+    ),
     // A new title shows until the server publishes it; other metadata is sent as before.
     updateMetadata: {
       label: commands.updateMetadata.label,

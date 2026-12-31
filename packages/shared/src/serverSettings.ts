@@ -99,12 +99,18 @@ export function fallbackTextGenerationModelSelection(
   );
   const configured =
     options?.includeConfiguredInstances !== false
-      ? Object.entries(providerInstances).flatMap(([instanceId, instance]) =>
-          options?.configuredInstancesFirst !== false ||
-          TEXT_GENERATION_FALLBACK_DRIVERS.includes(instance.driver)
-            ? [[ProviderInstanceId.make(instanceId), instance.driver] as const]
-            : [],
-        )
+      ? Object.entries(providerInstances)
+          .toSorted(
+            ([leftId, left], [rightId, right]) =>
+              Number(leftId === defaultInstanceIdForDriver(left.driver)) -
+              Number(rightId === defaultInstanceIdForDriver(right.driver)),
+          )
+          .flatMap(([instanceId, instance]) =>
+            options?.configuredInstancesFirst !== false ||
+            TEXT_GENERATION_FALLBACK_DRIVERS.includes(instance.driver)
+              ? [[ProviderInstanceId.make(instanceId), instance.driver] as const]
+              : [],
+          )
       : [];
   const candidates =
     options?.configuredInstancesFirst !== false

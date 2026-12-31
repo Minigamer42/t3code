@@ -1,3 +1,6 @@
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as Sink from "effect/Sink";
 // oxlint-disable effecttsgo/node-builtin-import -- Tests use Node's glob matcher and module resolution to inspect electron-builder.
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
@@ -19,6 +22,7 @@ import { fromYaml } from "@t3tools/shared/schemaYaml";
 
 import {
   buildDesktopBundles,
+  stageBrowserSecret,
   bundleWindowsUndici,
   BundleNotSelfContainedError,
   BuildCommandFailedError,
@@ -836,7 +840,22 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       ChildProcessSpawner.ChildProcessSpawner,
       ChildProcessSpawner.make((command) => {
         commands.push(command as unknown as (typeof commands)[number]);
-        return Effect.succeed(mockProcess(0));
+        return Effect.succeed(
+          ChildProcessSpawner.makeHandle({
+            pid: ChildProcessSpawner.ProcessId(1),
+            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+            exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
+            isRunning: Effect.succeed(false),
+            kill: () => Effect.void,
+            unref: Effect.succeed(Effect.void),
+            stdin: Sink.drain,
+            stdout: Stream.empty,
+            stderr: Stream.empty,
+            all: Stream.empty,
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+          }),
+        );
       }),
     );
 

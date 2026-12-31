@@ -8,7 +8,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import { GitManagerError, type GitWorkflowProgressUpdate } from "@t3tools/contracts";
+import { GitManagerError } from "@t3tools/contracts/git";
+import { type GitWorkflowProgressUpdate } from "@t3tools/contracts/gitWorkflowProgress";
 import { make } from "./BranchStackWorkflow.ts";
 
 const decodeSavedStacks = Schema.decodeUnknownSync(

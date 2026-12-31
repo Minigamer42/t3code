@@ -1,4 +1,5 @@
-import type { OrchestrationV2ThreadShell, RunId } from "@t3tools/contracts";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { type RunId } from "@t3tools/contracts/baseSchemas";
 
 export const AUTOMATIC_CONTINUATION_PREFIX = "message:automatic-continuation:";
 

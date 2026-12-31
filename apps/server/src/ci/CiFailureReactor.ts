@@ -1,6 +1,7 @@
 import { ciFailureMessage } from "./ciFailureMessage.ts";
 import * as Effect from "effect/Effect";
-import { MessageId, GitManagerError } from "@t3tools/contracts";
+import { MessageId } from "@t3tools/contracts/baseSchemas";
+import { GitManagerError } from "@t3tools/contracts/git";
 import * as CiMonitor from "./CiMonitor.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";

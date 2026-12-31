@@ -5,10 +5,12 @@ import {
   RunId,
   ScheduledTaskId,
   TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
   type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { v2Now, v2ThreadId, v2Projection } from "./orchestrationV2TestFixtures.ts";
 import { mergeOlderHistoryIntoProjection } from "./threadHistoryMerge.ts";
 import { collapseScheduledNoUpdates } from "./scheduledNoUpdatePresentation.ts";

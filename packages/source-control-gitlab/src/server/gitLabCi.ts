@@ -1,9 +1,9 @@
 import {
   SourceControlProviderError,
   SourceControlProviderKind,
-  VcsProcessExitError,
-  type CiPipelineExpectation,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
+import { VcsProcessExitError } from "@t3tools/contracts/vcs";
+import { type CiPipelineExpectation } from "@t3tools/contracts/ci";
 import type * as Provider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

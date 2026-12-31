@@ -1,12 +1,10 @@
+import { CiWatchTarget, type CiWatchStatus } from "@t3tools/contracts/ci";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CiWatchTarget,
-  type CiWatchStatus,
-  CommandId,
-  type ThreadId,
   type ThreadEventCallback,
   type OrchestrationV2ThreadShell,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Clock from "effect/Clock";

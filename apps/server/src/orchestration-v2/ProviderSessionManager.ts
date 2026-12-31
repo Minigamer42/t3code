@@ -4206,302 +4206,340 @@ export const layerWithOptions = (
             ),
           ),
         open: (input) =>
-          sessionOpen.withLock(
-            input.providerSessionId,
-            Effect.gen(function* () {
-              const openScope = yield* Effect.scope;
-              const holdOpen = ({ openScopes }: LiveSessionEntry) =>
-                Effect.acquireRelease(
-                  Effect.sync(() => openScopes.add(openScope)),
-                  () => Effect.sync(() => openScopes.delete(openScope)),
-                );
-              const cwd = input.runtimePolicy.cwd;
-              if (cwd !== null) {
-                const workspaceIsDirectory = yield* fileSystem.stat(cwd).pipe(
-                  Effect.map((stat) => stat.type === "Directory"),
-                  // The recovery's "Check again" never stats a UNC path, so an outage there must not pause sending.
-                  Effect.catch((error) =>
-                    Effect.succeed(
-                      isNetworkPath(cwd)
-                        ? error.reason._tag !== "NotFound"
-                        : !isUnreachableFolder(error),
-                    ),
-                  ),
-                );
-                if (!workspaceIsDirectory) {
-                  return yield* new ProviderWorkspaceMissingError({
-                    threadId: input.threadId,
-                    cwd,
-                  });
-                }
-              }
-              const key = sessionKey(input.providerSessionId);
-              let existing = (yield* Ref.get(sessions)).get(key);
-              const target = {
-                providerSessionId: input.providerSessionId,
-                instanceId: input.modelSelection.instanceId,
-                expectedDriver: input.expectedDriver,
-              };
-              if (existing !== undefined) {
-                yield* checkDriver(target, existing.runtime.driver);
-              }
-              if (existing?.runtime.releaseOnNetworkChange) {
-                const now = yield* internetAddress;
-                const last = existing.internetAddressByThread.get(input.threadId) ?? now;
-                const dead = now && last !== now && !(yield* areOnNetworkCards(last, now));
-                if (dead && (yield* existing.runtime.releaseOnNetworkChange)) {
-                  yield* dropIdleConnection(existing, input.threadId);
-                  existing = (yield* Ref.get(sessions)).get(key);
-                }
-                // A session that is kept waits this once, then has a new connection.
-                existing?.internetAddressByThread.set(input.threadId, dead ? now : last);
-              }
-              if (existing?.runtime.programReplaced && (yield* existing.runtime.programReplaced)) {
-                // Read again: a turn or activity can have changed the entry during the file check.
-                const latest = (yield* Ref.get(sessions)).get(key);
-                const openedElsewhere = [...(latest?.openScopes ?? [])].some(
-                  (scope) => scope !== openScope,
-                );
-                if (latest && latest.idleFiber !== null && !openedElsewhere) {
-                  yield* releaseIfStillIdle({
-                    providerSessionId: input.providerSessionId,
-                    idleFiber: latest.idleFiber,
-                  });
-                }
-                existing = (yield* Ref.get(sessions)).get(key);
-              }
-              // An exclusive runtime can capture its launch directory for later native restarts.
-              // Shared sessions may legitimately serve threads in different directories.
-              const workspaceChanged =
-                existing !== undefined &&
-                !existing.supportsMultipleProviderThreads &&
-                existing.attachedThreadIds.has(input.threadId) &&
-                existing.openedCwd !== cwd;
-              if (
-                existing &&
-                (workspaceChanged ||
-                  (existing.superseded && (yield* Deferred.isDone(existing.superseded))))
-              ) {
-                // Pins such as a listening dev server must not keep a new turn on a stale catalog or directory.
-                yield* releaseEntry({
-                  providerSessionId: input.providerSessionId,
-                  reason: "manual_shutdown",
-                  detail: workspaceChanged
-                    ? "The thread's working directory changed."
-                    : `Provider instance ${existing.runtime.instanceId} was reconfigured.`,
-                  keepIfBusyOtherThan: { providerThreadIds: [], throughRunOrdinal: 0 },
-                });
-                existing = (yield* Ref.get(sessions)).get(key);
-                if (workspaceChanged && existing !== undefined) {
-                  return yield* new ProviderSessionOpenError({
-                    instanceId: target.instanceId,
-                    providerSessionId: target.providerSessionId,
-                    cause:
-                      "The session is still busy in the previous working directory. Retry when the turn finishes.",
-                  });
-                }
-              }
-              if (existing !== undefined) {
-                const attached = existing.attachedThreadIds.has(input.threadId);
-                if (!attached && !existing.supportsMultipleProviderThreads) {
-                  return yield* new ProviderSessionOpenError({
-                    instanceId: input.modelSelection.instanceId,
-                    providerSessionId: input.providerSessionId,
-                    reason: "manual_shutdown",
-                    detail: `Provider instance ${existing.runtime.instanceId} was reconfigured.`,
-                    keepIfBusyOtherThan: { providerThreadIds: [], throughRunOrdinal: 0 },
-                  });
-                  existing = (yield* Ref.get(sessions)).get(key);
-                }
-                const target = {
-                  providerSessionId: input.providerSessionId,
-                  threadId: input.threadId,
-                  providerInstanceId: existing.runtime.instanceId,
-                });
-                yield* touchActivity(input.providerSessionId);
-                const live = (yield* Ref.get(sessions)).get(key);
-                if (live?.runtime === existing.runtime) {
-                  yield* holdOpen(live);
-                  return existing.exposedRuntime;
-                }
-                // Released before the attach could hold it: open a fresh session instead.
-              }
-
-                const adapter = yield* lookupAdapter(target);
-                yield* checkDriver(target, adapter.driver);
-                const prepared = yield* prepareMcpSession(
-                  input.threadId,
-                  input.modelSelection.instanceId,
-                  adapter.openSession({
-                    threadId: input.threadId,
-                    providerSessionId: input.providerSessionId,
-                    modelSelection: input.modelSelection,
-                    runtimePolicy: input.runtimePolicy,
-                    initialTurnAllowsPromptSuggestions:
-                      input.initialTurnAllowsPromptSuggestions === true,
-                    promptSuggestions: promptSuggestionsEnabled,
-                    backgroundCompaction: backgroundCompactionEnabled,
-                    ...(input.resumeFromSession === undefined
-                      ? {}
-                      : { resumeFromSession: input.resumeFromSession }),
-                    ...(input.initialNativeThreadId === undefined
-                      ? {}
-                      : { initialNativeThreadId: input.initialNativeThreadId }),
-                    ...(input.requireExistingSession === true
-                      ? { requireExistingSession: true }
-                      : {}),
-                    ...(input.initialProviderItemIdentityVersion === undefined
-                      ? {}
-                      : {
-                          initialProviderItemIdentityVersion:
-                            input.initialProviderItemIdentityVersion,
-                        }),
-                  }),
-                  requestIdleRelease && adapter.requiresInstallationWhileRunning
-                    ? { scope: sessionScope, requestIdleRelease, closed: sessionClosed }
-                    : undefined,
-                )
-                .pipe(
-                  Effect.provideService(Scope.Scope, sessionScope),
-                  // Bound scope close after cleanup; a wedged finalizer must not hold the open lock or interrupter.
-                  Effect.onError(() =>
-                    dropReservation.pipe(
-                      Effect.andThen(
-                        prepared.issued
-                          ? clearMcpSession(input.threadId, mcpCredentialId)
-                          : Effect.void,
-                      ),
-                      Effect.ensuring(
-                        closeScopeWithin(sessionScope, {
-                          providerSessionId: input.providerSessionId,
-                          reason: "open_failed",
-                        }),
-                      ),
-                    ),
-                    Effect.mapError(
-                      (cause) =>
-                        new ProviderSessionOpenError({
-                          instanceId: input.modelSelection.instanceId,
-                          providerSessionId: input.providerSessionId,
-                          cause,
-                        }),
-                    ),
-                    withMetrics({
-                      counter: providerSessionsTotal,
-                      attributes: { provider: adapter.driver, operation: "open" },
-                    }),
-                  );
-                const eventSubscribers = yield* Ref.make<ReadonlyMap<number, SessionSubscriber>>(
-                  new Map(),
-                );
-              const eventSubscribers = yield* Ref.make<ReadonlyMap<number, SessionSubscriber>>(
-                new Map(),
-              );
-              const preparingCompactions = yield* Ref.make(0);
-              const readyCompactions = yield* Ref.make<ReadonlySet<string>>(new Set());
-              const exposedRuntime = decorateRuntime(
-                runtime,
-                eventSubscribers,
-                preparingCompactions,
-                readyCompactions,
-              );
-              const shared =
-                runtime.providerSession.capabilities.sessions
-                  .supportsMultipleProviderThreadsPerSession;
-              const entry: LiveSessionEntry = {
-                openedCwd: cwd,
-                attachedThreadIds: new Set([input.threadId]),
-                loadedProviderThreadKeyByThread: new Map(),
-                mcpCredentialIdByThread:
-                  mcpCredentialId === undefined
-                    ? new Map()
-                    : new Map([[input.threadId, mcpCredentialId]]),
-                supportsMultipleProviderThreads: shared,
-                viewedIdlePolicy,
-                runtime,
-                exposedRuntime,
-                eventSubscribers,
-                preparingCompactions,
-                readyCompactions,
-                requestEventPermit: yield* Semaphore.make(1),
-                scope: sessionScope,
-                openGeneration: yield* Ref.updateAndGet(openGenerations, (last) => last + 1),
-                requestIdleRelease,
-                superseded,
-                busyTurns: new Set(),
-                idleFiber: null,
-                pinnedSinceMs: null,
-                idleThreadUnloads: new Map(),
-                internetAddressByThread: new Map(),
-                backgroundTaskRuns: makeBackgroundTaskRuns(),
-                openScopes: new Set(),
-              };
-              // Publish the entry and its generation in one step, so an interruption cannot leave a
-              // live replacement whose release still looks stale.
-              yield* Ref.update(sessions, (current) => {
-                const updated = new Map(current);
-                updated.set(key, entry);
-                latestOpenGeneration.set(key, entry.openGeneration);
-                return updated;
-              });
-              yield* dropReservation;
-              // Deletion plans and commits under this lock: it either sees this attachment and
-              // detaches it, or committed first and this open must not outlive the thread.
-              const attachedSession = yield* withActivityError(
+          Effect.flatMap(instanceLock(input.modelSelection.instanceId), (lock) =>
+            TxReentrantLock.withReadLock(
+              lock,
+              sessionOpen.withLock(
                 input.providerSessionId,
-                threadCommands.withLock(
-                  input.threadId,
-                  Effect.gen(function* () {
-                    const thread = yield* projectionStore.findThread(input.threadId);
-                    if (thread !== null && thread.deletedAt !== null) {
-                      return yield* new ProviderSessionOpenError({
-                        instanceId: runtime.instanceId,
-                        providerSessionId: input.providerSessionId,
-                        cause: `Thread ${input.threadId} was deleted while its session opened.`,
+                Effect.gen(function* () {
+                  const openScope = yield* Effect.scope;
+                  const holdOpen = ({ openScopes }: LiveSessionEntry) =>
+                    Effect.acquireRelease(
+                      Effect.sync(() => openScopes.add(openScope)),
+                      () => Effect.sync(() => openScopes.delete(openScope)),
+                    );
+                  const cwd = input.runtimePolicy.cwd;
+                  if (cwd !== null) {
+                    const workspaceIsDirectory = yield* fileSystem.stat(cwd).pipe(
+                      Effect.map((stat) => stat.type === "Directory"),
+                      // The recovery's "Check again" never stats a UNC path, so an outage there must not pause sending.
+                      Effect.catch((error) =>
+                        Effect.succeed(
+                          isNetworkPath(cwd)
+                            ? error.reason._tag !== "NotFound"
+                            : !isUnreachableFolder(error),
+                        ),
+                      ),
+                    );
+                    if (!workspaceIsDirectory) {
+                      return yield* new ProviderWorkspaceMissingError({
+                        threadId: input.threadId,
+                        cwd,
                       });
                     }
-                    const snapshot = runtime.providerSession;
-                    yield* writeProviderSessionEvents({
-                      runtime,
-                      threadIds: [input.threadId],
-                      type: "provider-session.attached",
-                      payload: snapshot,
+                  }
+                  const key = sessionKey(input.providerSessionId);
+                  let existing = (yield* Ref.get(sessions)).get(key);
+                  const target = {
+                    providerSessionId: input.providerSessionId,
+                    instanceId: input.modelSelection.instanceId,
+                    expectedDriver: input.expectedDriver,
+                  };
+                  if (existing !== undefined) {
+                    yield* checkDriver(target, existing.runtime.driver);
+                  }
+                  if (existing?.runtime.releaseOnNetworkChange) {
+                    const now = yield* internetAddress;
+                    const last = existing.internetAddressByThread.get(input.threadId) ?? now;
+                    const dead = now && last !== now && !(yield* areOnNetworkCards(last, now));
+                    if (dead && (yield* existing.runtime.releaseOnNetworkChange)) {
+                      yield* dropIdleConnection(existing, input.threadId);
+                      existing = (yield* Ref.get(sessions)).get(key);
+                    }
+                    // A session that is kept waits this once, then has a new connection.
+                    existing?.internetAddressByThread.set(input.threadId, dead ? now : last);
+                  }
+                  if (
+                    existing?.runtime.programReplaced &&
+                    (yield* existing.runtime.programReplaced)
+                  ) {
+                    // Read again: a turn or activity can have changed the entry during the file check.
+                    const latest = (yield* Ref.get(sessions)).get(key);
+                    const openedElsewhere = [...(latest?.openScopes ?? [])].some(
+                      (scope) => scope !== openScope,
+                    );
+                    if (latest && latest.idleFiber !== null && !openedElsewhere) {
+                      yield* releaseIfStillIdle({
+                        providerSessionId: input.providerSessionId,
+                        idleFiber: latest.idleFiber,
+                      });
+                    }
+                    existing = (yield* Ref.get(sessions)).get(key);
+                  }
+                  // An exclusive runtime can capture its launch directory for later native restarts.
+                  // Shared sessions may legitimately serve threads in different directories.
+                  const workspaceChanged =
+                    existing !== undefined &&
+                    !existing.supportsMultipleProviderThreads &&
+                    existing.attachedThreadIds.has(input.threadId) &&
+                    existing.openedCwd !== cwd;
+                  if (
+                    existing &&
+                    (workspaceChanged ||
+                      (existing.superseded && (yield* Deferred.isDone(existing.superseded))))
+                  ) {
+                    // Pins such as a listening dev server must not keep a new turn on a stale catalog or directory.
+                    yield* releaseEntry({
+                      providerSessionId: input.providerSessionId,
+                      reason: "manual_shutdown",
+                      detail: workspaceChanged
+                        ? "The thread's working directory changed."
+                        : `Provider instance ${existing.runtime.instanceId} was reconfigured.`,
+                      keepIfBusyOtherThan: { providerThreadIds: [], throughRunOrdinal: 0 },
                     });
-                    return snapshot;
-                  }),
-                ),
-              ).pipe(
-                // Release on interruption too; no event pump or idle timer exists to clean up yet.
-                Effect.onError((cause) =>
-                  releaseEntry(
-                    Cause.hasInterruptsOnly(cause)
-                      ? {
-                          providerSessionId: input.providerSessionId,
-                          reason: "manual_shutdown",
-                          detail: "The provider session start was interrupted.",
+                    existing = (yield* Ref.get(sessions)).get(key);
+                    if (workspaceChanged && existing !== undefined) {
+                      return yield* new ProviderSessionOpenError({
+                        instanceId: target.instanceId,
+                        providerSessionId: target.providerSessionId,
+                        cause:
+                          "The session is still busy in the previous working directory. Retry when the turn finishes.",
+                      });
+                    }
+                  }
+                  if (existing !== undefined) {
+                    const attached = existing.attachedThreadIds.has(input.threadId);
+                    if (!attached && !existing.supportsMultipleProviderThreads) {
+                      return yield* new ProviderSessionOpenError({
+                        instanceId: input.modelSelection.instanceId,
+                        providerSessionId: input.providerSessionId,
+                        cause: `Provider ${existing.runtime.driver} does not support attaching multiple app threads to one session.`,
+                      });
+                    }
+                    if (!attached) yield* agentScope.clear(input.threadId);
+                    yield* ensureThreadAttached({
+                      providerSessionId: input.providerSessionId,
+                      threadId: input.threadId,
+                      providerInstanceId: existing.runtime.instanceId,
+                    });
+                    yield* touchActivity(input.providerSessionId);
+                    const live = (yield* Ref.get(sessions)).get(key);
+                    if (live?.runtime === existing.runtime) {
+                      yield* holdOpen(live);
+                      return existing.exposedRuntime;
+                    }
+                    // Released before the attach could hold it: open a fresh session instead.
+                  }
+
+                  const adapter = yield* lookupAdapter(target);
+                  yield* checkDriver(target, adapter.driver);
+                  const prepared = yield* prepareMcpSession(
+                    input.threadId,
+                    input.modelSelection.instanceId,
+                  );
+                  const mcpCredentialId = prepared.mcpCredentialId;
+                  let reservationDropped = mcpCredentialId === undefined;
+                  const dropReservation = Effect.sync(() => {
+                    if (!reservationDropped && mcpCredentialId !== undefined) {
+                      reservationDropped = true;
+                      dropMcpCredentialReservation(input.threadId, mcpCredentialId);
+                    }
+                  });
+                  const sessionScope = yield* Scope.fork(sessionScopes);
+                  // Keep port discovery scanning while any provider session is open, including ACP/Muse.
+                  if (Option.isSome(portDiscovery)) {
+                    const releaseAgent = portDiscovery.value.trackAgent();
+                    yield* Scope.addFinalizer(sessionScope, Effect.sync(releaseAgent));
+                  }
+                  // Added before the adapter's finalizers so it runs after them: the pump drains shutdown events first.
+                  const sessionClosed = yield* Deferred.make<void>();
+                  yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
+                  yield* agentScope.clear(input.threadId);
+                  const viewedIdlePolicy = adapter.viewedIdlePolicy?.();
+                  const requestIdleRelease =
+                    adapter.requiresInstallationWhileRunning || adapter.superseded !== undefined
+                      ? yield* Deferred.make<void>()
+                      : undefined;
+                  const superseded =
+                    adapter.superseded === undefined ? undefined : yield* Deferred.make<void>();
+                  if (requestIdleRelease && adapter.superseded && superseded) {
+                    // A model-list edit lets the running turn finish, then reopens on the new catalog.
+                    yield* adapter.superseded.pipe(
+                      Effect.andThen(Deferred.succeed(superseded, undefined)),
+                      Effect.andThen(Deferred.succeed(requestIdleRelease, undefined)),
+                      Effect.forkIn(sessionScope),
+                    );
+                  }
+                  const runtime = yield* installationGate
+                    .execute(
+                      input.modelSelection.instanceId,
+                      adapter.openSession({
+                        threadId: input.threadId,
+                        providerSessionId: input.providerSessionId,
+                        modelSelection: input.modelSelection,
+                        runtimePolicy: input.runtimePolicy,
+                        initialTurnAllowsPromptSuggestions:
+                          input.initialTurnAllowsPromptSuggestions === true,
+                        promptSuggestions: promptSuggestionsEnabled,
+                        backgroundCompaction: backgroundCompactionEnabled,
+                        ...(input.resumeFromSession === undefined
+                          ? {}
+                          : { resumeFromSession: input.resumeFromSession }),
+                        ...(input.initialNativeThreadId === undefined
+                          ? {}
+                          : { initialNativeThreadId: input.initialNativeThreadId }),
+                        ...(input.requireExistingSession === true
+                          ? { requireExistingSession: true }
+                          : {}),
+                        ...(input.initialProviderItemIdentityVersion === undefined
+                          ? {}
+                          : {
+                              initialProviderItemIdentityVersion:
+                                input.initialProviderItemIdentityVersion,
+                            }),
+                      }),
+                      requestIdleRelease && adapter.requiresInstallationWhileRunning
+                        ? { scope: sessionScope, requestIdleRelease, closed: sessionClosed }
+                        : undefined,
+                    )
+                    .pipe(
+                      Effect.provideService(Scope.Scope, sessionScope),
+                      // Bound scope close after cleanup; a wedged finalizer must not hold the open lock or interrupter.
+                      Effect.onError(() =>
+                        dropReservation.pipe(
+                          Effect.andThen(
+                            prepared.issued
+                              ? clearMcpSession(input.threadId, mcpCredentialId)
+                              : Effect.void,
+                          ),
+                          Effect.ensuring(
+                            closeScopeWithin(sessionScope, {
+                              providerSessionId: input.providerSessionId,
+                              reason: "open_failed",
+                            }),
+                          ),
+                        ),
+                      ),
+                      Effect.mapError(
+                        (cause) =>
+                          new ProviderSessionOpenError({
+                            instanceId: input.modelSelection.instanceId,
+                            providerSessionId: input.providerSessionId,
+                            cause,
+                          }),
+                      ),
+                      withMetrics({
+                        counter: providerSessionsTotal,
+                        attributes: { provider: adapter.driver, operation: "open" },
+                      }),
+                    );
+                  const eventSubscribers = yield* Ref.make<ReadonlyMap<number, SessionSubscriber>>(
+                    new Map(),
+                  );
+                  const preparingCompactions = yield* Ref.make(0);
+                  const readyCompactions = yield* Ref.make<ReadonlySet<string>>(new Set());
+                  const exposedRuntime = decorateRuntime(
+                    runtime,
+                    eventSubscribers,
+                    preparingCompactions,
+                    readyCompactions,
+                  );
+                  const shared =
+                    runtime.providerSession.capabilities.sessions
+                      .supportsMultipleProviderThreadsPerSession;
+                  const entry: LiveSessionEntry = {
+                    openedCwd: cwd,
+                    attachedThreadIds: new Set([input.threadId]),
+                    loadedProviderThreadKeyByThread: new Map(),
+                    mcpCredentialIdByThread:
+                      mcpCredentialId === undefined
+                        ? new Map()
+                        : new Map([[input.threadId, mcpCredentialId]]),
+                    supportsMultipleProviderThreads: shared,
+                    viewedIdlePolicy,
+                    runtime,
+                    exposedRuntime,
+                    eventSubscribers,
+                    preparingCompactions,
+                    readyCompactions,
+                    requestEventPermit: yield* Semaphore.make(1),
+                    scope: sessionScope,
+                    openGeneration: yield* Ref.updateAndGet(openGenerations, (last) => last + 1),
+                    requestIdleRelease,
+                    superseded,
+                    busyTurns: new Set(),
+                    idleFiber: null,
+                    pinnedSinceMs: null,
+                    idleThreadUnloads: new Map(),
+                    internetAddressByThread: new Map(),
+                    backgroundTaskRuns: makeBackgroundTaskRuns(),
+                    openScopes: new Set(),
+                  };
+                  // Publish the entry and its generation in one step, so an interruption cannot leave a
+                  // live replacement whose release still looks stale.
+                  yield* Ref.update(sessions, (current) => {
+                    const updated = new Map(current);
+                    updated.set(key, entry);
+                    latestOpenGeneration.set(key, entry.openGeneration);
+                    return updated;
+                  });
+                  yield* dropReservation;
+                  // Deletion plans and commits under this lock: it either sees this attachment and
+                  // detaches it, or committed first and this open must not outlive the thread.
+                  const attachedSession = yield* withActivityError(
+                    input.providerSessionId,
+                    threadCommands.withLock(
+                      input.threadId,
+                      Effect.gen(function* () {
+                        const thread = yield* projectionStore.findThread(input.threadId);
+                        if (thread !== null && thread.deletedAt !== null) {
+                          return yield* new ProviderSessionOpenError({
+                            instanceId: runtime.instanceId,
+                            providerSessionId: input.providerSessionId,
+                            cause: `Thread ${input.threadId} was deleted while its session opened.`,
+                          });
                         }
-                      : {
-                          providerSessionId: input.providerSessionId,
-                          reason: "runtime_error",
-                          detail: "Failed to persist the provider-session attachment.",
-                        },
-                  ).pipe(logReleaseFailure(input.providerSessionId)),
-                ),
-              );
-              yield* startEventPump(entry, sessionClosed, attachedSession);
-              if (adapter.retired !== undefined) {
-                yield* releaseWhenRetired(entry, adapter.retired, sessionClosed);
-              }
-              yield* scheduleIdleRelease(input.providerSessionId);
-              if (runtime.releaseOnNetworkChange)
-                entry.internetAddressByThread.set(input.threadId, yield* internetAddress);
-              yield* holdOpen(entry);
-              return exposedRuntime;
-            }),
-          ).pipe((effect) =>
-            Effect.flatMap(instanceLock(input.modelSelection.instanceId), (lock) =>
-              TxReentrantLock.withReadLock(lock, effect),
+                        const snapshot = runtime.providerSession;
+                        yield* writeProviderSessionEvents({
+                          runtime,
+                          threadIds: [input.threadId],
+                          type: "provider-session.attached",
+                          payload: snapshot,
+                        });
+                        return snapshot;
+                      }),
+                    ),
+                  ).pipe(
+                    // Release on interruption too; no event pump or idle timer exists to clean up yet.
+                    Effect.onError((cause) =>
+                      releaseEntry(
+                        Cause.hasInterruptsOnly(cause)
+                          ? {
+                              providerSessionId: input.providerSessionId,
+                              reason: "manual_shutdown",
+                              detail: "The provider session start was interrupted.",
+                            }
+                          : {
+                              providerSessionId: input.providerSessionId,
+                              reason: "runtime_error",
+                              detail: "Failed to persist the provider-session attachment.",
+                            },
+                      ).pipe(logReleaseFailure(input.providerSessionId)),
+                    ),
+                  );
+                  yield* startEventPump(entry, sessionClosed, attachedSession);
+                  if (adapter.retired !== undefined) {
+                    yield* releaseWhenRetired(entry, adapter.retired, sessionClosed);
+                  }
+                  yield* scheduleIdleRelease(input.providerSessionId);
+                  if (runtime.releaseOnNetworkChange)
+                    entry.internetAddressByThread.set(input.threadId, yield* internetAddress);
+                  yield* holdOpen(entry);
+                  return exposedRuntime;
+                }),
+              ),
             ),
+          ),
         isLive: (providerSessionId) =>
           Ref.get(sessions).pipe(
             Effect.map((current) => current.has(sessionKey(providerSessionId))),

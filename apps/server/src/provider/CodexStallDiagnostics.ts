@@ -1,4 +1,5 @@
-import type { ProviderSessionId, ResourceTelemetryProcess } from "@t3tools/contracts";
+import { type ProviderSessionId } from "@t3tools/contracts/baseSchemas";
+import { type ResourceTelemetryProcess } from "@t3tools/contracts/resourceTelemetry";
 import type { CodexAppServerProtocolLogEvent } from "effect-codex-app-server/protocol";
 import { CLIENT_REQUEST_METHODS } from "effect-codex-app-server/rpc";
 import * as DateTime from "effect/DateTime";

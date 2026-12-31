@@ -16,9 +16,9 @@ import {
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
 } from "@t3tools/contracts/auth";
-import type { GitRunStackedActionResult } from "@t3tools/contracts/git";
+import { type GitRunStackedActionResult, GitManagerError } from "@t3tools/contracts/git";
 import { sanitizeNewRefName } from "@t3tools/shared/git";
-import { GitManagerError } from "@t3tools/contracts/git";
+
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { type M, useMessages, msg } from "gt-react-native";

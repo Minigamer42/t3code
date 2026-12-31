@@ -18,7 +18,7 @@ import { appAtomRegistry } from "./atom-registry";
 import { vcsActionManager } from "./vcs";
 import { gitEnvironment } from "./git";
 import { useAtomCommand } from "./use-atom-command";
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 
 export function useVcsActionState(target: VcsActionTarget): VcsActionState {
   return useAtomValue(vcsActionManager.stateAtom(target));

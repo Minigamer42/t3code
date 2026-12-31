@@ -4,7 +4,7 @@ import { type MessageResolver } from "../i18n/messages";
 import { promptLinkRepositoryOf } from "@t3tools/client-runtime/prompt-links";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { useRestartProviderBackend } from "../hooks/useRestartProviderBackend";
-import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
+
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
@@ -117,7 +117,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useStore } from "zustand";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
-import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
+import { isDesktopLocalConnectionTarget, desktopLocalBackendId } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
@@ -136,11 +136,11 @@ import { composerPromptLink, copyPromptLink } from "./promptLinks/copyPromptLink
 import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
-import { desktopLocalBackendId } from "../connection/desktopLocal";
+
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
-import { serverEnvironment } from "../state/server";
+import { serverEnvironment, primaryServerKeybindingsAtom } from "../state/server";
 import { threadEnvironment } from "../state/threads";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { sourceControlEnvironment } from "../state/sourceControl";
@@ -302,7 +302,7 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
-import { primaryServerKeybindingsAtom } from "../state/server";
+
 import { matchesKeybindingShortcut } from "@t3tools/shared/keybindings";
 import { COPY_SHORTCUT, resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialogPopup, CommandFooterAction } from "./ui/command";
@@ -310,10 +310,13 @@ import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
 import { useComposerHandleContext } from "../composerHandleContext";
-import { isPickableProjectMember, pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { projectHasReadyProvider } from "@t3tools/client-runtime/state/new-thread-project";
-import { resolveSidebarProjectScopeKeys, resolveSidebarScopeProjectKeys, buildSidebarProjectSnapshots, sidebarEnvironmentScopeKey, buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
-import { useUiStateStore } from "../uiStateStore";
+import {
+  sidebarEnvironmentScopeKey,
+  buildSidebarProjectPickerEntries,
+} from "../sidebarProjectGrouping";
+
 import { useSidebarProjectScope } from "../hooks/useSidebarProjectScope";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
@@ -768,7 +771,7 @@ function OpenCommandPaletteDialog(props: {
         id,
       );
     },
-      scopedProjectKeys,
+    scopedProjectKeys,
   });
   const pickerProjects = projectPickerEntries.map(({ group, targetProject }) => ({
     ...targetProject,

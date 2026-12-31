@@ -1,14 +1,13 @@
 import {
   GitRunStackedActionInput,
   GitRunStackedActionResult,
-  GitStackManageInput,
-  GitStackStatusResult,
   VcsStatusResult,
   GitListRewriteableCommitsResult,
-  GitWorkflowProgress,
-  OrchestratorMcpFailure,
   VcsPullResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import { GitStackManageInput, GitStackStatusResult } from "@t3tools/contracts/gitStack";
+import { GitWorkflowProgress } from "@t3tools/contracts/gitWorkflowProgress";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { McpSchema, Tool, Toolkit } from "effect/ai";

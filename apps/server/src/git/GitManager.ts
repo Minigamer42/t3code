@@ -1,7 +1,15 @@
+import { type GitStackStatusResult, type GitStackManageInput } from "@t3tools/contracts/gitStack";
+
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import * as WorkflowProgress from "./WorkflowProgress.ts";
-import type { GitWorkflowProgress, GitWorkflowStep } from "@t3tools/contracts";
-import type { GitStartCommitWorkflowInput, GitStartCommitWorkflowResult } from "@t3tools/contracts";
+import {
+  type GitWorkflowProgress,
+  type GitWorkflowStep,
+} from "@t3tools/contracts/gitWorkflowProgress";
+import {
+  type GitStartCommitWorkflowInput,
+  type GitStartCommitWorkflowResult,
+} from "@t3tools/contracts/gitCommitWorkflow";
 import * as Arr from "effect/Array";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
@@ -33,8 +41,6 @@ import {
   GitActionProgressEvent,
   GitActionProgressPhase,
   GitCommandError,
-  type GitStackStatusResult,
-  type GitStackManageInput,
   GitListRewriteableCommitsInput,
   GitListRewriteableCommitsResult,
   GitPreparePullRequestThreadInput,
@@ -58,9 +64,9 @@ import {
   type VcsCreateWorktreeResult,
   type GitManagerFailureReason,
 } from "@t3tools/contracts/git";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+
 import type {
   PullRequestDetail,
   PullRequestDiffResult,
@@ -92,12 +98,6 @@ import {
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
-import {
-  historicalMessage,
-  renderHistory,
-  limitCommandOutput,
-  selectHistory,
-} from "@t3tools/provider-core/server/handoffBudget";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { sanitizeCommitSubject } from "@t3tools/provider-core/server/textGenerationUtils";
 import {
@@ -1189,67 +1189,6 @@ export const make = Effect.gen(function* () {
       ));
     return { settings: resolveProjectSettings(settings, projectId).settings, projectId };
   });
-  const readThreadContext = Effect.fnUntraced(
-    function* (threadId: ThreadId | undefined) {
-      if (threadId === undefined) return NO_THREAD_CONTEXT;
-      const { thread, runs, visibleItems, history, unreadItems } =
-        yield* threads.getPullRequestThreadContext(threadId);
-      const selected = selectHistory({
-        messages: history.flatMap((item) => historicalMessage(limitCommandOutput(item)) ?? []),
-        coverage: "Digest of the thread that made this change, oldest first.",
-        omittedItems: unreadItems,
-        budget: PR_THREAD_CONTEXT_BYTES,
-      });
-      // A thread can switch models mid-way, and a fork inherits its ancestors' history; credit
-      // every model behind a turn still visible here. Ancestor runs are best-effort.
-      const visibleRunIds = new Set(visibleItems.flatMap((item) => item.runId ?? []));
-      const ancestorRuns = yield* Effect.forEach(
-        new Set(visibleItems.flatMap((item) => (item.threadId === threadId ? [] : item.threadId))),
-        (ancestorId) =>
-          threads.getThreadRecords(ancestorId, ["runs"]).pipe(
-            Effect.map((records) => records.runs),
-            Effect.orElseSucceed(() => []),
-          ),
-      );
-      // Visibility already hides local rollbacks; an ancestor's later rollback leaves the fork's
-      // inherited work in place. A queued run shows its message before it starts.
-      const runSelections = [...runs, ...ancestorRuns.flat()]
-        .filter((run) => visibleRunIds.has(run.id) && run.startedAt !== null)
-        .map((run) => run.modelSelection);
-      const providers = yield* providerRegistry.getProviders;
-      const producedBy = Arr.dedupeWith(
-        (runSelections.length > 0 ? runSelections : [thread.modelSelection]).map(
-          ({ instanceId, model }) => {
-            // The instance's displayName is a user label (often an account), not the harness.
-            // Default instances are named after their driver; a removed custom one names nothing.
-            const harness =
-              PROVIDER_DISPLAY_NAMES[
-                providers.find((provider) => provider.instanceId === instanceId)?.driver ??
-                  ProviderDriverKind.make(instanceId)
-              ];
-            return harness === undefined ? { model } : { model, harness };
-          },
-        ),
-        (left, right) => left.model === right.model && left.harness === right.harness,
-      );
-      return {
-        producedBy,
-        history:
-          selected.messages.length === 0
-            ? undefined
-            : renderHistory(selected.messages, selected.context),
-      };
-    },
-    (effect, threadId) =>
-      effect.pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("GitManager.readThreadContext failed", {
-            threadId,
-            errorTag: error._tag,
-          }).pipe(Effect.as(NO_THREAD_CONTEXT)),
-        ),
-      ),
-  );
   // Hands the base T3 recorded for a branch to the host, whose own tools may keep it elsewhere.
   // Best-effort: nothing T3 does reads it back from there.
   const shareBranchBase = Effect.fn("GitManager.shareBranchBase")(function* (
@@ -1910,9 +1849,10 @@ export const make = Effect.gen(function* () {
       .pipe(
         Effect.catchIf(isNotGitRepositoryError, () => Effect.succeed(nonRepositoryStatusDetails)),
       );
-    const hosting = includeNumstat && details.hasOriginRemote
-      ? yield* resolveHostingForLocalStatus(cwd, details.branch)
-      : {};
+    const hosting =
+      includeNumstat && details.hasOriginRemote
+        ? yield* resolveHostingForLocalStatus(cwd, details.branch)
+        : {};
 
     return {
       isRepo: details.isRepo,
@@ -3822,26 +3762,39 @@ export const make = Effect.gen(function* () {
           )
         : null;
     const baseRangeRef = refs.base;
-    const { rangeContext, stylePolicy, repositoryChangeRequestInstructions, changeRequestTemplate } = yield* Effect.all({
-      rangeContext: gitCore.readRangeContext(cwd, baseRangeRef, refs.head),
-      stylePolicy: resolveStylePolicy(cwd, settings),
-      repositoryChangeRequestInstructions: readRepositoryInstructions(cwd, ".t3code/change-request.md"),
-      changeRequestTemplate: settings.style.followChangeRequestTemplates && provider.readChangeRequestTemplate
-        ? provider.readChangeRequestTemplate({ cwd, treeish: baseRangeRef }).pipe(Effect.map(Option.getOrUndefined))
-        : Effect.undefined,
-    }, { concurrency: "unbounded" });
-    const policy =
-      repositoryChangeRequestInstructions
-        ? {
-            ...stylePolicy,
-            changeRequestInstructions: [
-              stylePolicy.changeRequestInstructions,
-              repositoryChangeRequestInstructions,
-            ]
-              .filter((instructions): instructions is string => Boolean(instructions))
-              .join("\n\n"),
-          }
-        : stylePolicy;
+    const {
+      rangeContext,
+      stylePolicy,
+      repositoryChangeRequestInstructions,
+      changeRequestTemplate,
+    } = yield* Effect.all(
+      {
+        rangeContext: gitCore.readRangeContext(cwd, baseRangeRef, refs.head),
+        stylePolicy: resolveStylePolicy(cwd, settings),
+        repositoryChangeRequestInstructions: readRepositoryInstructions(
+          cwd,
+          ".t3code/change-request.md",
+        ),
+        changeRequestTemplate:
+          settings.style.followChangeRequestTemplates && provider.readChangeRequestTemplate
+            ? provider
+                .readChangeRequestTemplate({ cwd, treeish: baseRangeRef })
+                .pipe(Effect.map(Option.getOrUndefined))
+            : Effect.undefined,
+      },
+      { concurrency: "unbounded" },
+    );
+    const policy = repositoryChangeRequestInstructions
+      ? {
+          ...stylePolicy,
+          changeRequestInstructions: [
+            stylePolicy.changeRequestInstructions,
+            repositoryChangeRequestInstructions,
+          ]
+            .filter((instructions): instructions is string => Boolean(instructions))
+            .join("\n\n"),
+        }
+      : stylePolicy;
     const additionalContext = yield* readChangeRequestContext({ cwd, baseBranch, headBranch }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
@@ -4027,7 +3980,8 @@ export const make = Effect.gen(function* () {
           return {
             baseBranch: requestedBase ?? stackParent,
             baseRef: (yield* gitCore.resolveBranchName(cwd, `refs/heads/${stackParent}`))
-              ? `refs/heads/${stackParent}` : yield* resolveBaseRangeRef(cwd, stackParent),
+              ? `refs/heads/${stackParent}`
+              : yield* resolveBaseRangeRef(cwd, stackParent),
           };
         })
       : requestedBase === undefined
@@ -5873,7 +5827,9 @@ export const make = Effect.gen(function* () {
     const preferredBranch = removeBuiltInFeaturePrefix(suggestedBranch, naming);
     const existingBranchNames = yield* gitCore.listLocalBranchNames(cwd);
     const resolvedBranch = resolveAutoBranchName(
-      startPoint === null && branch !== null ? [...existingBranchNames, branch] : existingBranchNames,
+      startPoint === null && branch !== null
+        ? [...existingBranchNames, branch]
+        : existingBranchNames,
       preferredBranch,
       naming,
     );

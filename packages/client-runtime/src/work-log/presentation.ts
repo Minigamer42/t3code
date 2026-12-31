@@ -42,9 +42,8 @@ import {
   t3ToolResultIndicatesFailure,
   type T3ToolSummaryCall,
 } from "@t3tools/client-runtime/t3ToolSummary";
-import { mSource, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part, type M } from "gt-i18n";
 import { t3ToolSentence } from "./t3ToolSentences.ts";
-import type { M } from "gt-i18n";
 
 export type WorkLogToolLifecycleStatus = RuntimeItemStatus | "stopped" | "idle";
 

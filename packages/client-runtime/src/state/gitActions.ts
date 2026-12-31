@@ -1,12 +1,11 @@
-import type {
-  GitRunStackedActionInput,
-  GitStackedAction,
-  GitStackStatusResult,
-  VcsStatusResult,
+import { type GitStackStatusResult } from "@t3tools/contracts/gitStack";
+import {
+  type GitRunStackedActionInput,
+  type GitStackedAction,
+  type VcsStatusResult,
 } from "@t3tools/contracts/git";
 import { type ChangeRequestTerminology, sourceControlClients } from "../sourceControlClients.ts";
-import { mSource, msg, select, part } from "gt-i18n";
-import type { M } from "gt-i18n";
+import { mSource, msg, select, part, type M } from "gt-i18n";
 
 export function getForcePushBranches(
   gitStatus: VcsStatusResult | null,

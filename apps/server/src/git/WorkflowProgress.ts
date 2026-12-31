@@ -1,10 +1,10 @@
-import { GitManagerError } from "@t3tools/contracts";
+import { GitManagerError } from "@t3tools/contracts/git";
 import * as Cause from "effect/Cause";
-import type {
-  GitWorkflowProgress,
-  GitWorkflowProgressUpdate,
-  GitWorkflowStep,
-} from "@t3tools/contracts";
+import {
+  type GitWorkflowProgress,
+  type GitWorkflowProgressUpdate,
+  type GitWorkflowStep,
+} from "@t3tools/contracts/gitWorkflowProgress";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

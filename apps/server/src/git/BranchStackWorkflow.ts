@@ -1,14 +1,11 @@
 import { reportSteps, type ProgressReporter } from "./WorkflowProgress.ts";
-import type { GitWorkflowStep } from "@t3tools/contracts";
+import { type GitWorkflowStep } from "@t3tools/contracts/gitWorkflowProgress";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import {
-  GitManagerError,
-  type GitStackStatusResult,
-  type GitStackManageInput,
-} from "@t3tools/contracts";
+import { GitManagerError } from "@t3tools/contracts/git";
+import { type GitStackStatusResult, type GitStackManageInput } from "@t3tools/contracts/gitStack";
 import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { gitCommandFailureDetail } from "../vcs/GitVcsDriverCore.ts";

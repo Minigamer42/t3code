@@ -1,4 +1,5 @@
-import type { CiWatchTarget, CiWatchStatus, PullRequestJob } from "@t3tools/contracts";
+import { type CiWatchTarget, type CiWatchStatus } from "@t3tools/contracts/ci";
+import { type PullRequestJob } from "@t3tools/contracts/threadPullRequest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";

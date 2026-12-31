@@ -1,4 +1,9 @@
-import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
+import { ChatAttachmentId, type ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import {
+  ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+  formatComposerContextHref,
+  threadContextRecord,
+} from "@t3tools/shared/composerContextReferences";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -7,7 +12,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
   EnvironmentId,
-  ChatAttachmentId,
   EventId,
   MessageId,
   ProjectId,
@@ -15,14 +19,11 @@ import {
   RunId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+
 import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import {
-  formatComposerContextHref,
-  threadContextRecord,
-} from "@t3tools/shared/composerContextReferences";
+
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

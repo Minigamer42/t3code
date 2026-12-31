@@ -77,6 +77,8 @@ export function ProviderAccount({
   const environmentId = environment.environmentId;
   const instanceId = provider.instanceId;
   const target = { environmentId, input: { instanceId } };
+  const restart = useAtomCommand(serverEnvironment.restartProvider);
+  const canRestart = useAtomValue(serverEnvironment.restartProvider.permissionAtom(environmentId));
   const auth = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
   const installation = useEnvironmentQuery(
     providerNeedsInstall(provider) ? serverEnvironment.providerInstallState(target) : null,
@@ -288,7 +290,15 @@ export function ProviderAccount({
     ]);
   }
   function onMenuAction(id: string) {
-    if (id === "signOut") signOut();
+    if (id === "restart") {
+      if (!canRestart || pending) return;
+      void Dialog.confirm({
+        title: gt`Restart provider backend?`,
+        message: gt`Chats using this provider account on this environment will pause and resume automatically. This reloads MCP tools. Thread history is kept.`,
+        confirmText: gt`Restart`,
+        onConfirm: () => void run(() => restart(target)),
+      });
+    } else if (id === "signOut") signOut();
     else if (id === "docs" && documentationUrl) openDocs(documentationUrl);
     // iOS keeps a disabled submenu's children selectable, so sign-in guards here too.
     else if (signInDisabled) return;
@@ -310,6 +320,16 @@ export function ProviderAccount({
     else if (id === "change") startSignIn();
   }
   const accountActions: MenuAction[] = [
+    ...(provider.enabled && provider.installed
+      ? [
+          {
+            id: "restart",
+            title: gt`Restart provider backend`,
+            image: "arrow.clockwise",
+            attributes: { disabled: pending || !canRestart },
+          },
+        ]
+      : []),
     ...removeActions,
     ...(documentationUrl ? [{ id: "docs", title: gt`Docs`, image: "arrow.up.right" }] : []),
     ...(canSignIn

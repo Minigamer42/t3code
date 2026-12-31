@@ -8,6 +8,7 @@ import {
   codexRateLimitsToLimits,
   codexRateLimitsToUpdate,
   mergeCodexRateLimits,
+  codexUsageLimitResetAt,
 } from "./codexUsageLimits.ts";
 
 const checkedAt = "2026-07-18T10:00:00.000Z";
@@ -220,8 +221,6 @@ describe("mergeCodexRateLimits", () => {
     ).toBe(main);
   });
 });
-
-import { codexUsageLimitResetAt } from "./codexUsageLimits.ts";
 
 describe("codexUsageLimitResetAt", () => {
   it("waits for every exhausted window and never invents an unknown reset", () => {

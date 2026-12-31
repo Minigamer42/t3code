@@ -1,9 +1,6 @@
-import {
-  ServerSettingsPatch,
-  type EnvironmentId,
-  type ServerConfig,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { ServerSettingsPatch, type ServerSettings } from "@t3tools/contracts/settings";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -12,7 +9,7 @@ import * as Schema from "effect/Schema";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
 import type { EnvironmentRpcInput } from "../rpc/client.ts";
-import type { WS_METHODS } from "@t3tools/contracts";
+import { type WS_METHODS } from "@t3tools/contracts/rpc";
 import { runAtomCommand, type AtomCommand, type AtomCommandResult } from "./runtime.ts";
 
 type Input = EnvironmentRpcInput<typeof WS_METHODS.serverUpdateSettings>;
@@ -232,28 +229,37 @@ export function createSettingsQueue<E>(options: {
   );
   const command = {
     ...options.command,
-    run: (registry: AtomRegistry.AtomRegistry, target: Target) => Effect.suspend(() => {
-      // Provider creation/removal is an action with its own validation, rather than a settings patch.
-      if (
-        target.input.providerInstanceMutation !== undefined ||
-        !isSettingsPatch(target.input.patch)
-      ) {
-        return options.command.run(registry, target);
-      }
-      const config = registry.get(configValueAtom(target.environmentId));
-      if (config === null) return options.command.run(registry, target);
-      const entry: PendingSettings = { patch: target.input.patch };
-      const online = registry.get(options.readyAtom(target.environmentId));
-      const reply = online
-        ? new Promise<Result>((resolve) => replies.set(entry, resolve))
-        : undefined;
-      save(registry, target.environmentId, [
-        ...registry.get(pendingAtom(target.environmentId)),
-        entry,
-      ]);
-      flush(registry, target.environmentId);
-      return reply === undefined ? Effect.succeed(applyServerSettingsPatch(config.settings, entry.patch)) : Effect.promise(() => reply).pipe(Effect.flatMap((result) => result._tag === "Success" ? Effect.succeed(result.value) : Effect.failCause(result.cause)));
-    }),
+    run: (registry: AtomRegistry.AtomRegistry, target: Target) =>
+      Effect.suspend(() => {
+        // Provider creation/removal is an action with its own validation, rather than a settings patch.
+        if (
+          target.input.providerInstanceMutation !== undefined ||
+          !isSettingsPatch(target.input.patch)
+        ) {
+          return options.command.run(registry, target);
+        }
+        const config = registry.get(configValueAtom(target.environmentId));
+        if (config === null) return options.command.run(registry, target);
+        const entry: PendingSettings = { patch: target.input.patch };
+        const online = registry.get(options.readyAtom(target.environmentId));
+        const reply = online
+          ? new Promise<Result>((resolve) => replies.set(entry, resolve))
+          : undefined;
+        save(registry, target.environmentId, [
+          ...registry.get(pendingAtom(target.environmentId)),
+          entry,
+        ]);
+        flush(registry, target.environmentId);
+        return reply === undefined
+          ? Effect.succeed(applyServerSettingsPatch(config.settings, entry.patch))
+          : Effect.promise(() => reply).pipe(
+              Effect.flatMap((result) =>
+                result._tag === "Success"
+                  ? Effect.succeed(result.value)
+                  : Effect.failCause(result.cause),
+              ),
+            );
+      }),
   };
   const queuedCountAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make(

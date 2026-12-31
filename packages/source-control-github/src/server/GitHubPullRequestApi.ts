@@ -1,5 +1,5 @@
 import type { CiWatchTarget, CiWatchStatus } from "@t3tools/contracts/ci";
-import { PositiveInt } from "@t3tools/contracts/baseSchemas";
+import { PositiveInt, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import { isCommitSha, normalizeHost } from "@t3tools/source-control-core/server/pullRequestUtils";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import {
@@ -37,7 +37,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { PositiveInt, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+
 import {
   resolvePullRequestAuthorFilter,
   PullRequestMergeMethod,

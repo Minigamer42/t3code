@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString, PositiveInt } from "@t3tools/contracts";
+import { TrimmedNonEmptyString, PositiveInt } from "@t3tools/contracts/baseSchemas";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 
 const Command = Schema.TupleWithRest(Schema.Tuple([TrimmedNonEmptyString]), [Schema.String]);

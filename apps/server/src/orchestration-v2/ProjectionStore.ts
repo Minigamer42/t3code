@@ -1,27 +1,4 @@
-import type { ThreadPullRequestKey } from "@t3tools/contracts/orchestrationV2";
-import { scheduledNoUpdateRunIds, SCHEDULED_NO_UPDATE_RESPONSE } from "@t3tools/contracts/scheduledNoUpdate";
-import { AUTOMATIC_CONTINUATION_PREFIX } from "./automaticContinuation.ts";
-import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
-import {
-  type PlanId,
-  GuestMessageId,
-  GuestShareId,
-  type ProviderSessionId,
-  type ProviderThreadId,
-  type ProviderTurnId,
-  type RunAttemptId,
-  RunId,
-  MessageId,
-  RuntimeRequestId,
-  CheckpointScopeId,
-  CheckpointId,
-  EnvironmentId,
-  ThreadId,
-  TurnItemId,
-  NodeId,
-  ProjectId,
-} from "@t3tools/contracts/baseSchemas";
-import { type GuestShareListResult, pendingGuestMessageCount } from "@t3tools/contracts/guestShare";
+import { type ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
 import {
   isIntermediateCheckpointBaseline,
   isOrchestrationV2WorkActive,
@@ -84,9 +61,40 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import {
+  scheduledNoUpdateRunIds,
+  SCHEDULED_NO_UPDATE_RESPONSE,
+} from "@t3tools/contracts/scheduledNoUpdate";
+import { AUTOMATIC_CONTINUATION_PREFIX } from "./automaticContinuation.ts";
+import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
+import {
+  type PlanId,
+  GuestMessageId,
+  GuestShareId,
+  type ProviderSessionId,
+  type ProviderThreadId,
+  type ProviderTurnId,
+  type RunAttemptId,
+  RunId,
+  MessageId,
+  RuntimeRequestId,
+  CheckpointScopeId,
+  CheckpointId,
+  EnvironmentId,
+  ThreadId,
+  TurnItemId,
+  NodeId,
+  ProjectId,
+} from "@t3tools/contracts/baseSchemas";
+import { type GuestShareListResult, pendingGuestMessageCount } from "@t3tools/contracts/guestShare";
+
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
-import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
+import {
+  applyThreadPullRequestLinkUpdate,
+  normalizeThreadPullRequestKey,
+  threadPullRequestsOf,
+} from "../sourceControl/threadPullRequests.ts";
 import { projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as Stream from "effect/Stream";
@@ -104,7 +112,7 @@ import {
   threadErrorSummary,
   usageLimitRunPresentedAsLatest,
 } from "@t3tools/shared/orchestrationV2ThreadError";
-import { normalizeThreadPullRequestKey, threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+
 import {
   anchorsModelSwitch,
   isModelSwitchCandidate,
@@ -3596,7 +3604,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       readonly item: TimelineIndexItem;
       readonly synthetic?: OrchestrationV2TurnItem;
     };
-    type TimelineIndexRun = Pick<OrchestrationV2Run, "id" | "status" | "ordinal" | "providerThreadId"> & {
+    type TimelineIndexRun = Pick<
+      OrchestrationV2Run,
+      "id" | "status" | "ordinal" | "providerThreadId"
+    > & {
       /** Read only for cancelled and rolled-back runs, whose visibility depends on it. */
       readonly startedAt: string | null;
     };
@@ -11203,7 +11214,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 readonly provider_thread_id: string | null;
               }>,
             )
-          : sql<{ readonly run_id: string; readonly status: OrchestrationV2Run["status"]; readonly provider_thread_id: string | null }>`
+          : sql<{
+              readonly run_id: string;
+              readonly status: OrchestrationV2Run["status"];
+              readonly provider_thread_id: string | null;
+            }>`
               SELECT run.run_id, run.status, json_extract(run.payload_json, '$.providerThreadId') AS provider_thread_id
               FROM json_each(${encodeIdList(runIdList)}) AS wanted
               CROSS JOIN orchestration_v2_projection_runs AS run
@@ -11240,7 +11255,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const runStatuses =
         options.preloadedRunStatuses ??
         new Map(runStatusRows.map((row) => [row.run_id, row.status]));
-      const runProviderThreadIds = options.preloadedRunProviderThreadIds ?? new Map(runStatusRows.map((row) => [row.run_id, row.provider_thread_id === null ? null : ProviderThreadId.make(row.provider_thread_id)]));
+      const runProviderThreadIds =
+        options.preloadedRunProviderThreadIds ??
+        new Map(
+          runStatusRows.map((row) => [
+            row.run_id,
+            row.provider_thread_id === null ? null : ProviderThreadId.make(row.provider_thread_id),
+          ]),
+        );
 
       type Attempt = { readonly id: string; readonly status: string; readonly ordinal: number };
       const latestAttemptByRunRoot = new Map<string, Map<string, Attempt>>();
@@ -11341,7 +11363,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           status: row.status,
           ordinal: row.ordinal,
           runStatus: row.run_id === null ? undefined : runStatuses.get(row.run_id),
-          runProviderThreadId: row.run_id === null ? undefined : runProviderThreadIds.get(row.run_id) ?? undefined,
+          runProviderThreadId:
+            row.run_id === null ? undefined : (runProviderThreadIds.get(row.run_id) ?? undefined),
           attemptId: attempt?.id ?? null,
           attemptStatus: attempt?.status ?? null,
           persistentOutput: options.includePersistentOutput && row.persistent_output === 1,
@@ -11402,7 +11425,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         const items = yield* hydrateTimelineIndexItems(threadId, rows, {
           includePersistentOutput: includeAttempts,
           preloadedRunStatuses: runStatuses,
-          preloadedRunProviderThreadIds: new Map(runs.map((run) => [String(run.id), run.providerThreadId])),
+          preloadedRunProviderThreadIds: new Map(
+            runs.map((run) => [String(run.id), run.providerThreadId]),
+          ),
           preloadedAttempts: attempts,
         });
         const local: Array<TimelineIndexRow> = items.map((item) => ({

@@ -1,4 +1,9 @@
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import {
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
+  resolveProviderInstanceEnabled,
+  canReclaimDatabase,
+  shouldRecommendDatabaseCompaction,
+} from "@t3tools/contracts/settings";
 import {
   errorI18nMessage,
   type MarkedText,
@@ -13,19 +18,12 @@ import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   type ServerConfig,
   type ServerFeatureFlags,
-  type ServerConfigStreamEvent,
-  type ServerLifecycleWelcomePayload,
   type ServerLifecycleStreamReadyEvent,
   type ServerSelfUpdateProgressEvent,
   type ServerSelfUpdateResult,
   ServerSelfUpdateError,
 } from "@t3tools/contracts/server";
-import {
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
-  resolveProviderInstanceEnabled,
-  canReclaimDatabase,
-  shouldRecommendDatabaseCompaction,
-} from "@t3tools/contracts/settings";
+
 import {
   USAGE_CONTRACT_VERSION,
   UsageSummary,
@@ -67,7 +65,6 @@ import {
   createEnvironmentSubscriptionAtomFamily,
   createRuntimeCommand,
   isEnvironmentRpcUnavailable,
-  scheduleAtomCommandEffect,
   environmentConnectionAtom,
 } from "./runtime.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -99,8 +96,8 @@ import {
   type EnvironmentRpcInput,
 } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
-import { mSource, msg, select, type Msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import { mSource, msg, select, type Msg, type M } from "gt-i18n";
+
 import { bumpMcpGatewayRevision, mcpGatewayRevision } from "./mcpGatewayRevision.ts";
 
 import * as EnvironmentServers from "./environmentServers.ts";

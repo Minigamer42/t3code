@@ -1,4 +1,5 @@
-import { SourceControlProviderKind, VcsProcessTimeoutError } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { VcsProcessTimeoutError } from "@t3tools/contracts/vcs";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";

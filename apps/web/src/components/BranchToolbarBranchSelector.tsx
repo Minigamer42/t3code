@@ -1,4 +1,4 @@
-import { WorktreeName } from "@t3tools/contracts/git";
+import { WorktreeName, type VcsRef } from "@t3tools/contracts/git";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
@@ -19,7 +19,7 @@ import {
   type EnvironmentId,
   type ThreadId,
 } from "@t3tools/contracts/baseSchemas";
-import type { VcsRef } from "@t3tools/contracts/git";
+
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { GitBranchIcon } from "lucide-react";

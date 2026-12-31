@@ -1,14 +1,11 @@
+import * as Scope from "effect/Scope";
+import { CiActivity, isCiActivityFinished, CiPipeline, CiJob } from "@t3tools/contracts/ci";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { GitManagerError } from "@t3tools/contracts/git";
 import {
-  CiActivity,
-  isCiActivityFinished,
-  CiPipeline,
-  CiJob,
-  CommandId,
-  GitManagerError,
   SourceControlProviderError,
   SourceControlProviderKind,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

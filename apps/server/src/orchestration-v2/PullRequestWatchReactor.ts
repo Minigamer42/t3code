@@ -1,19 +1,20 @@
+import {
+  type PullRequestJob,
+  type ThreadPullRequestLink,
+  type ThreadPullRequestWatch,
+} from "@t3tools/contracts/threadPullRequest";
 import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
   type OrchestrationV2Notification,
 } from "@t3tools/contracts/orchestrationV2";
-import type {
-  PullRequestComment,
-  PullRequestDetail,
-  PullRequestRef,
-  PullRequestThreadCommentsResult,
+import {
+  type PullRequestComment,
+  type PullRequestDetail,
+  type PullRequestRef,
+  type PullRequestThreadCommentsResult,
 } from "@t3tools/contracts/pullRequest";
-import type {
-  ThreadPullRequestLink,
-  ThreadPullRequestWatch,
-} from "@t3tools/contracts/threadPullRequest";
-import type { PullRequestActivity, PullRequestJob } from "@t3tools/contracts/pullRequest";
+
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { commandIndicatesFailure, compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import {
@@ -1306,13 +1307,12 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     yield* forkParked(
       Stream.runForEach(engine.streamReactorEvents("lifecycle"), (event) => {
         if (event.type !== "thread.pull-request-synced") return Effect.void;
-        const unread = visibleThreadPullRequests(event.payload.pullRequests ?? []).flatMap(
-          (link) =>
-            link.watch === undefined ||
-            (lives.has(lifeKeyOf(event.threadId, link, link.watch)) &&
-              link.watch.checksPending !== undefined)
-              ? []
-              : [threadPullRequestKeyOf(link)],
+        const unread = visibleThreadPullRequests(event.payload.pullRequests ?? []).flatMap((link) =>
+          link.watch === undefined ||
+          (lives.has(lifeKeyOf(event.threadId, link, link.watch)) &&
+            link.watch.checksPending !== undefined)
+            ? []
+            : [threadPullRequestKeyOf(link)],
         );
         return Effect.forEach(new Set(unread), readOnChange, { discard: true });
       }).pipe(Effect.catchCause(logFailure("pull request watch event stream failed", {}))),

@@ -1,10 +1,5 @@
-import {
-  CommandId,
-  MessageId,
-  type ThreadId,
-  type RunId,
-  type OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, type ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Context from "effect/Context";

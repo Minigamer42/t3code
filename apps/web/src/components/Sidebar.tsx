@@ -117,7 +117,7 @@ import {
   threadTraversalDirectionFromCommand,
 } from "../keybindings";
 import { isModelPickerOpen } from "../modelPickerVisibility";
-import { isMacPlatform } from "~/lib/utils";
+import { isMacPlatform, cn } from "~/lib/utils";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
@@ -133,9 +133,6 @@ import {
   resolveSidebarProjectScope,
   filterSidebarProjectScopeKeysByEnvironment,
   resolveSidebarProjectScopeKey,
-  resolveSidebarScopeProjectKeys,
-  sidebarEnvironmentScopeKey,
-  sidebarProjectMatchesEnvironments,
   selectSidebarScopeKeys,
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
@@ -203,7 +200,7 @@ import {
 } from "../threadRoutes";
 import type { SidebarThreadSummary } from "../types";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
-import { cn } from "~/lib/utils";
+
 import {
   buildDraftActionMenuItems,
   buildGroupMenuItems,
@@ -1391,7 +1388,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ),
   );
   const selectProjectScopeKey = useStableCallback((key: string, multiple = false) => {
-    setProjectScopeKeys(selectSidebarScopeKeys({ groups: projectGroups, keys: projectScopeKeys, key, multiple }));
+    setProjectScopeKeys(
+      selectSidebarScopeKeys({ groups: projectGroups, keys: projectScopeKeys, key, multiple }),
+    );
   });
   // The widened scope outlives the reveal, so it is written back to the persisted
   // scope. Route changes arrive from history, links and the palette, and only this
@@ -1413,7 +1412,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
-  const scopedProjectRefs = projectGroups.flatMap((group) => group.memberProjectRefs).filter((ref) => scopedProjectKeys === null || scopedProjectKeys.has(`${ref.environmentId}:${ref.projectId}`));
+  const scopedProjectRefs = projectGroups
+    .flatMap((group) => group.memberProjectRefs)
+    .filter(
+      (ref) =>
+        scopedProjectKeys === null ||
+        scopedProjectKeys.has(`${ref.environmentId}:${ref.projectId}`),
+    );
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
       ? Object.fromEntries(
@@ -2186,7 +2191,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isContextDrag =
     (projectFolders !== null && dragState?.activeSection !== "pinned") ||
     dragState?.contextDrag === true ||
-    dragState?.activeSection === "working" || dragState?.activeSection === "watching";
+    dragState?.activeSection === "working" ||
+    dragState?.activeSection === "watching";
   // Over a folder that takes the thread, the lifted row goes home so it does not cover the folder.
   // The section labels stay, or the folder would move away from the pointer.
   const rowsAtRest = isContextDrag || dragState?.overFolder === true;
@@ -3621,7 +3627,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "new-thread-on-branch":
             if (isMobile) setOpenMobile(false);
             return newThreadOnBranch(thread, handleNewThread, messages);
-          case "filter-by-project":
+          case "filter-by-project": {
+            const threadProjectGroup = scopeGroups.find((group) =>
+              group.memberProjectRefs.some(
+                (ref) =>
+                  ref.environmentId === thread.environmentId && ref.projectId === thread.projectId,
+              ),
+            );
             if (threadProjectGroup) {
               selectProjectScopeKey(
                 projectScopeKeys.includes(threadProjectGroup.projectKey)
@@ -3630,6 +3642,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               );
             }
             break;
+          }
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
             return;
@@ -4565,6 +4578,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               className={cn(
                                 firstActiveGroupKey === undefined &&
                                   workingThreads.length === 0 &&
+                                  watchingThreads.length === 0 &&
                                   "mt-auto",
                               )}
                               label={gt`Watching`}
@@ -4584,6 +4598,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               className={cn(
                                 firstActiveGroupKey === undefined &&
                                   workingThreads.length === 0 &&
+                                  watchingThreads.length === 0 &&
                                   "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Snoozed`}
@@ -4602,7 +4617,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="settled-header"
                               className={cn(
                                 firstActiveGroupKey === undefined &&
-                                  workingThreads.length + snoozedThreads.length === 0 &&
+                                  workingThreads.length +
+                                    watchingThreads.length +
+                                    snoozedThreads.length ===
+                                    0 &&
                                   "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Settled`}

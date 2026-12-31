@@ -1,18 +1,21 @@
+import {
+  isActivePullRequestJob,
+  type PullRequestJob,
+  type ThreadPullRequestLink,
+  type ThreadPullRequestWatch,
+} from "@t3tools/contracts/threadPullRequest";
+
 import { graphemePrefix } from "@t3tools/shared/graphemes";
-import { isActivePullRequestJob, type PullRequestJob } from "@t3tools/contracts/pullRequest";
+import {
+  type PullRequestCheck,
+  type PullRequestComment,
+  type PullRequestDetail,
+} from "@t3tools/contracts/pullRequest";
 import type {
   OrchestrationV2Notification,
   OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
-import type {
-  PullRequestCheck,
-  PullRequestComment,
-  PullRequestDetail,
-} from "@t3tools/contracts/pullRequest";
-import type {
-  ThreadPullRequestLink,
-  ThreadPullRequestWatch,
-} from "@t3tools/contracts/threadPullRequest";
+
 import {
   threadPullRequestKeysEqual,
   threadPullRequestsOf,
@@ -489,7 +492,9 @@ export function evaluatePullRequestWatch(
   });
   let reportedPreMergeFailures = watch.reportedPreMergeFailures;
   const actionable = fresh.filter(
-    (remark) => !isRoutineBotUpdate(remark, watch.reportedPreMergeFailures) && !isReviewStartNotice(remark.body),
+    (remark) =>
+      !isRoutineBotUpdate(remark, watch.reportedPreMergeFailures) &&
+      !isReviewStartNotice(remark.body),
   );
   for (const remark of actionable) {
     if (remark.kind !== "issue-comment" || botLogin(remark) !== "coderabbitai") continue;

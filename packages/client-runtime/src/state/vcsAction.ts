@@ -1,5 +1,5 @@
-import { mSource, msg, type Msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import { mSource, msg, type Msg, type M } from "gt-i18n";
+
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
 import {
   EnvironmentId,
@@ -27,12 +27,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runStreamGuarded, RpcPermissionGuard } from "../rpc/client.ts";
-import {
-  createRuntimeCommand,
-  runStreamInEnvironment,
-  type AtomCommand,
-  type AtomCommandResult,
-} from "./runtime.ts";
+import { createRuntimeCommand, runStreamInEnvironment, type AtomCommand } from "./runtime.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { vcsCommandScheduler } from "./vcsCommandScheduler.ts";
 import { invalidateCachedVcsRefs } from "./vcsRefInvalidation.ts";
@@ -476,19 +471,45 @@ export function applyVcsActionProgressEvent(
   }
 }
 
-function trackVcsAction<A, E>(registry: AtomRegistry.AtomRegistry, target: VcsActionTarget, input: BeginVcsActionInput, action: () => Effect.Effect<A, E>) {
+function trackVcsAction<A, E>(
+  registry: AtomRegistry.AtomRegistry,
+  target: VcsActionTarget,
+  input: BeginVcsActionInput,
+  action: () => Effect.Effect<A, E>,
+) {
   return Effect.suspend((): Effect.Effect<A, E | VcsActionUnavailableError> => {
     const key = getVcsActionTargetKey(target);
-    if (key === null) return Effect.fail(new VcsActionUnavailableError({ operation: input.operation, environmentId: target.environmentId, cwd: target.cwd }));
+    if (key === null)
+      return Effect.fail(
+        new VcsActionUnavailableError({
+          operation: input.operation,
+          environmentId: target.environmentId,
+          cwd: target.cwd,
+        }),
+      );
     const stateAtom = vcsActionStateAtom(key);
     const running = registry.get(stateAtom);
-    if (input.operation === "refresh_status" && running.isRunning && running.operation !== "refresh_status") return action();
+    if (
+      input.operation === "refresh_status" &&
+      running.isRunning &&
+      running.operation !== "refresh_status"
+    )
+      return action();
     const next = beginVcsActionState(input);
     registry.set(stateAtom, next);
-    return action().pipe(Effect.onExit((exit) => Effect.sync(() => {
-      if (registry.get(stateAtom).actionId !== next.actionId) return;
-      registry.set(stateAtom, exit._tag === "Success" || Cause.hasInterruptsOnly(exit.cause) ? EMPTY_VCS_ACTION_STATE : failVcsActionState(input.operation, next.actionId, Cause.squash(exit.cause)));
-    })));
+    return action().pipe(
+      Effect.onExit((exit) =>
+        Effect.sync(() => {
+          if (registry.get(stateAtom).actionId !== next.actionId) return;
+          registry.set(
+            stateAtom,
+            exit._tag === "Success" || Cause.hasInterruptsOnly(exit.cause)
+              ? EMPTY_VCS_ACTION_STATE
+              : failVcsActionState(input.operation, next.actionId, Cause.squash(exit.cause)),
+          );
+        }),
+      ),
+    );
   });
 }
 
@@ -624,7 +645,8 @@ export function createVcsActionManager<R, E>(
               JSON.stringify(["vcs-action", commandKey, request]),
           },
           input,
-          Effect.suspend(() => trackVcsAction(
+          Effect.suspend(() =>
+            trackVcsAction(
               registry,
               requestedTarget,
               {
@@ -633,7 +655,8 @@ export function createVcsActionManager<R, E>(
                 actionId: input.actionId,
               },
               () => execution.run(registry, input),
-            )),
+            ),
+          ),
         ),
     };
     runStackedActionCommands.set(commandKey, command);

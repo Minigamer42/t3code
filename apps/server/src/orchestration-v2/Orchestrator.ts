@@ -1,7 +1,15 @@
+import {
+  isActivePullRequestJob,
+  type ThreadPullRequestLink,
+  type ThreadPullRequestKey,
+  type ThreadPullRequestWatch,
+  type PullRequestWatchUntil,
+  ThreadLinkedPullRequest,
+} from "@t3tools/contracts/threadPullRequest";
+
 import { graphemeSegmenter } from "@t3tools/shared/graphemes";
 import { canAutomaticallyContinue } from "./automaticContinuation.ts";
 
-import { isActivePullRequestJob } from "@t3tools/contracts/pullRequest";
 import {
   type GuestShareId,
   type ProjectId,
@@ -95,13 +103,7 @@ import {
   resolveProviderInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
 } from "@t3tools/contracts/settings";
-import {
-  type ThreadPullRequestLink,
-  type ThreadPullRequestKey,
-  type ThreadPullRequestWatch,
-  type PullRequestWatchUntil,
-  ThreadLinkedPullRequest,
-} from "@t3tools/contracts/threadPullRequest";
+
 import {
   isRefusedContinuationRetry,
   latestExecutedRun,
@@ -113,14 +115,15 @@ import {
   usageLimitRecoveryResetAt,
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
-import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import {
+  threadPullRequestsOf,
   normalizeThreadPullRequestKey,
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
   threadPullRequestKeysEqual,
   legacyThreadPullRequestKey,
 } from "../sourceControl/threadPullRequests.ts";
+
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { Quiescence } from "@t3tools/shared/Quiescence";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
@@ -1189,7 +1192,9 @@ function metadataUpdateContinuation(
     attachments: [],
     dispatchMode: { type: "queue_after_active" },
     createdBy: "agent",
-    text: continuation.text ?? "Handoff succeeded. You're in the new worktree. If work remains, continue here. Otherwise, confirm the move and stop.",
+    text:
+      continuation.text ??
+      "Handoff succeeded. You're in the new worktree. If work remains, continue here. Otherwise, confirm the move and stop.",
     creationSource: "server",
     senderThreadId: command.threadId,
     notification: {
@@ -10972,7 +10977,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           promotedRun?.queuePosition ??
           (command.steerFollowUpAfterRunOrdinal === undefined
             ? command.createdBy === "agent" && command.senderThreadId === command.threadId
-              ? Math.min(lastQueuePosition(ordinal), ...projection.runs.filter((candidate) => candidate.status === "queued").map((candidate) => candidate.queuePosition ?? lastQueuePosition(candidate.ordinal))) - 1
+              ? Math.min(
+                  lastQueuePosition(ordinal),
+                  ...projection.runs
+                    .filter((candidate) => candidate.status === "queued")
+                    .map(
+                      (candidate) =>
+                        candidate.queuePosition ?? lastQueuePosition(candidate.ordinal),
+                    ),
+                ) - 1
               : lastQueuePosition(ordinal)
             : steerQueuePosition(command.steerFollowUpAfterRunOrdinal, existingItem?.ordinal ?? 0)),
         requestedAt: promotedRun?.requestedAt ?? now,

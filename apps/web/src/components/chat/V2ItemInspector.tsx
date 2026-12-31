@@ -2,13 +2,13 @@ import { T, Var, useGT, useMessages } from "gt-react";
 import { systemNoticeLabel } from "@t3tools/client-runtime/contract-labels";
 import { providerErrorPresentation } from "@t3tools/client-runtime/work-log/presentation";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, CommandId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
-import { CommandId } from "@t3tools/contracts/baseSchemas";
+
 import { useAtomValue } from "@effect/atom-react";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { threadEnvironment } from "../../state/threads";
@@ -458,35 +458,35 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
               </Button>
             </div>
           ) : null}
-        <ShellCommandBlock
-          command={item.input}
-          status={
-            item.exitCode !== undefined && item.exitCode !== 0 ? (
-              <span className="shrink-0 font-mono text-destructive">
-                <T>
-                  exit <Var>{item.exitCode}</Var>
-                </T>
-              </span>
-            ) : null
-          }
-        >
-          {streamsOutput ? (
-            <CommandOutputPanel
-              environmentId={props.environmentId}
-              threadId={props.projectedItem.sourceThreadId}
-              itemId={props.projectedItem.sourceItemId}
-              source={props.source?.commandOutput}
-              resizable="full"
-            />
-          ) : (
-            <>
-              <ToolOutput {...outputState} />
-              {item.savedOutputPath !== undefined ? (
-                <CommandOutputNotice path={item.savedOutputPath} />
-              ) : null}
-            </>
-          )}
-        </ShellCommandBlock>
+          <ShellCommandBlock
+            command={item.input}
+            status={
+              item.exitCode !== undefined && item.exitCode !== 0 ? (
+                <span className="shrink-0 font-mono text-destructive">
+                  <T>
+                    exit <Var>{item.exitCode}</Var>
+                  </T>
+                </span>
+              ) : null
+            }
+          >
+            {streamsOutput ? (
+              <CommandOutputPanel
+                environmentId={props.environmentId}
+                threadId={props.projectedItem.sourceThreadId}
+                itemId={props.projectedItem.sourceItemId}
+                source={props.source?.commandOutput}
+                resizable="full"
+              />
+            ) : (
+              <>
+                <ToolOutput {...outputState} />
+                {item.savedOutputPath !== undefined ? (
+                  <CommandOutputNotice path={item.savedOutputPath} />
+                ) : null}
+              </>
+            )}
+          </ShellCommandBlock>
         </>
       ) : null}
 

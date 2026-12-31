@@ -1,4 +1,7 @@
-import type { GitWorkflowProgress, GitWorkflowStep } from "@t3tools/contracts";
+import {
+  type GitWorkflowProgress,
+  type GitWorkflowStep,
+} from "@t3tools/contracts/gitWorkflowProgress";
 import { cn } from "~/lib/utils";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "./ui/tooltip";
 

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { AppTextInput as TextInput, AppText as Text } from "../../../components/ui/AppText";

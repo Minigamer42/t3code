@@ -113,6 +113,7 @@ type MobileScheduleDraft = WebhookDedupeDraft & {
 };
 
 type MobileTaskDraft = {
+  readonly runMissed?: boolean;
   readonly task: unknown;
   readonly title: unknown;
   readonly prompt: unknown;
@@ -143,6 +144,7 @@ export function rebaseMobileScheduledTaskDraft<T extends MobileTaskDraft>(
         ["title"],
         ["prompt"],
         ["enabled"],
+        ["runMissed"],
         ["runtimeMode"],
         ["sendMode"],
         ["gateScript"],

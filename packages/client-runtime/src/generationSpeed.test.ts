@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { USAGE_CONTRACT_VERSION, UsageDay, type UsageSummary } from "@t3tools/contracts";
+import { USAGE_CONTRACT_VERSION, UsageDay, type UsageSummary } from "@t3tools/contracts/usage";
 import { generationTokensPerSecond, mergeGenerationSpeedHistory } from "./generationSpeed.ts";
 
 const measurement = {

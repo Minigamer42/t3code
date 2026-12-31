@@ -1,4 +1,4 @@
-import type { OrchestrationV2RunStatus } from "@t3tools/contracts";
+import { type OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
 
 /** The latest message is provisional until its response settles. */
 export function assistantMessageLabel({

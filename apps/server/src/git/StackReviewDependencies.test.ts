@@ -2,15 +2,16 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   SourceControlProviderKind,
-  type GitStackStatusResult,
-  type GitWorkflowProgressUpdate,
-} from "@t3tools/contracts";
+  SourceControlProviderError,
+} from "@t3tools/contracts/sourceControl";
+import { type GitStackStatusResult } from "@t3tools/contracts/gitStack";
+import { type GitWorkflowProgressUpdate } from "@t3tools/contracts/gitWorkflowProgress";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { ChildProcessSpawner } from "effect/process";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
-import { SourceControlProviderError } from "@t3tools/contracts";
+
 import * as Providers from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as StackReviewDependencies from "./StackReviewDependencies.ts";

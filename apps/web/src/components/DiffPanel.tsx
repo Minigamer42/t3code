@@ -1193,7 +1193,10 @@ export default function DiffPanel({
     ) {
       return;
     }
-    if (fileTreeOpen) { setFileTreeOpen(false); return; }
+    if (fileTreeOpen) {
+      setFileTreeOpen(false);
+      return;
+    }
     if (revealDiffFile(selectedFilePath, rememberExternalReveal)) {
       queuedExternalRevealRef.current = scopedExternalRevealKey;
     }
@@ -2199,7 +2202,7 @@ export default function DiffPanel({
                     files={codeViewFiles}
                     pendingFiles={pendingFiles}
                     renderCodeViewFooter={() => (selectedTreePath ? null : renderLoadingBoundary())}
-                    sectionId={reviewSectionId}
+                    sectionId={reviewSection.id}
                     sectionTitle={reviewSectionTitle}
                     composerDraftTarget={composerDraftTarget}
                     renderHeaderFilenameSuffix={(fileDiff) => {

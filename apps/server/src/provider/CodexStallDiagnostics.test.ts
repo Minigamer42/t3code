@@ -1,6 +1,7 @@
 import * as Stream from "effect/Stream";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderSessionId, type ResourceMonitorProcessSample } from "@t3tools/contracts";
+import { ProviderSessionId } from "@t3tools/contracts/baseSchemas";
+import { type ResourceMonitorProcessSample } from "@t3tools/contracts/resourceTelemetry";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";

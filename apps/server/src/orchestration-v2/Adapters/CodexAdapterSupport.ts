@@ -183,7 +183,6 @@ export const layerAppServerClientFactory: Layer.Layer<
   | ProviderEventLoggers.ProviderEventLoggers
   | HostResources.HostResources
   | ResourceTelemetry.ResourceTelemetry
-  | FileSystem.FileSystem
 > = Layer.effect(
   CodexAppServerClientFactory,
   Effect.gen(function* () {
@@ -194,7 +193,6 @@ export const layerAppServerClientFactory: Layer.Layer<
     const portDiscovery = yield* PortScanner.PortDiscovery;
     const hostResources = yield* HostResources.HostResources;
     const telemetry = yield* ResourceTelemetry.ResourceTelemetry;
-    const fileSystem = yield* FileSystem.FileSystem;
 
     return CodexAppServerClientFactory.of({
       // `openCodexAppServerClient` owns the `CodexAdapter.open` span.
@@ -216,7 +214,6 @@ export const layerAppServerClientFactory: Layer.Layer<
           Effect.provideService(PortScanner.PortDiscovery, portDiscovery),
           Effect.provideService(HostResources.HostResources, hostResources),
           Effect.provideService(ResourceTelemetry.ResourceTelemetry, telemetry),
-          Effect.provideService(FileSystem.FileSystem, fileSystem),
         );
       }),
     });

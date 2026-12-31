@@ -18,6 +18,7 @@ import {
   type EnvironmentThreadStatus,
   type ThreadHistoryMeta,
   type ThreadSyncError,
+  quietThreadShellList,
 } from "@t3tools/client-runtime/state/threads";
 import {
   arrayElementsEqual,
@@ -56,7 +57,6 @@ import {
   hasAnyThreadSubagents,
   hasSettledDelegatedChild,
 } from "@t3tools/client-runtime/state/thread-subagents";
-import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
 
 const EMPTY_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
 const EMPTY_VISIBLE_TURN_ITEMS: ReadonlyArray<OrchestrationV2ProjectedTurnItem> = Object.freeze([]);

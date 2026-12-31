@@ -650,8 +650,14 @@ export function checkMigrationHistory(
   }
 
   // Preview ids move before the migrator skips everything up to the highest recorded id.
+  // This fork used 160 before upstream assigned it. Its column survives while upstream catches up.
+  const relocatedForkMigration =
+    throughId >= 160 &&
+    recorded.at(-1)?.id === 160 &&
+    recorded.at(-1)?.name === "ScheduledTaskRunMissed";
+  const compatible = relocatedForkMigration ? recorded.slice(0, -1) : recorded;
   const history =
-    throughId < FIRST_V2_MIGRATION_ID ? recorded : reconciledV2PreviewHistory(recorded);
+    throughId < FIRST_V2_MIGRATION_ID ? compatible : reconciledV2PreviewHistory(compatible);
   if (history === null) {
     return {
       reason:
@@ -669,7 +675,7 @@ export function checkMigrationHistory(
       };
     }
   }
-  return { history, latest, preview: history !== recorded };
+  return { history, latest, preview: history !== compatible, relocatedForkMigration };
 }
 
 /**
@@ -707,7 +713,11 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
       "Database migration history diverges from this build; recorded migration ids are skipped, not reconciled by name.",
     ).pipe(Effect.annotateLogs({ divergent }));
   }
-  return { latest: result.latest, preview: result.preview };
+  return {
+    latest: result.latest,
+    preview: result.preview,
+    relocatedForkMigration: result.relocatedForkMigration,
+  };
 });
 
 export const isDatabaseBusy = (cause: unknown) =>
@@ -743,7 +753,11 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   toMigrationInclusive,
 }: RunMigrationsOptions = {}) {
   const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
-  const { latest: latestRecordedId, preview } = yield* checkMigrations(toMigrationInclusive);
+  const {
+    latest: latestRecordedId,
+    preview,
+    relocatedForkMigration,
+  } = yield* checkMigrations(toMigrationInclusive);
   // The desktop waits past its readiness budget until the finished line follows this one.
   if (preview || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
@@ -780,7 +794,19 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
         );
       }
       if (index === 0 && prefetch) yield* prefetch;
-      executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
+      const migrate = run({ loader: makeMigrationLoader(id) });
+      if (relocatedForkMigration && id === 160) {
+        const sql = yield* SqlClient.SqlClient;
+        executedMigrations.push(
+          ...(yield* sql.withTransaction(
+            sql`DELETE FROM effect_sql_migrations WHERE migration_id = 160 AND name = 'ScheduledTaskRunMissed'`.pipe(
+              Effect.andThen(migrate),
+            ),
+          )),
+        );
+      } else {
+        executedMigrations.push(...(yield* migrate));
+      }
     }
   }).pipe(
     Effect.scoped,

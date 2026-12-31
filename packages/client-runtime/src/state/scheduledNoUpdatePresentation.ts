@@ -1,8 +1,8 @@
+import { scheduledNoUpdateRunIds } from "@t3tools/contracts/scheduledNoUpdate";
 import {
-  scheduledNoUpdateRunIds,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2Run,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 const collapsedGroups = new WeakMap<
   OrchestrationV2ProjectedTurnItem,

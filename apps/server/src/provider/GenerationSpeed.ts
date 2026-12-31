@@ -1,9 +1,9 @@
 import {
   type GenerationSpeed,
   type GenerationSpeedMeasurement,
-  type ModelSelection,
   type UsageProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 
 export function generationSpeedMeasurement(

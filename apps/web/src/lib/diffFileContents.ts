@@ -4,7 +4,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   PullRequestDiffFileContentsInput,
   PullRequestDiffFileContentsResult,
@@ -17,7 +17,6 @@ import type {
 } from "@t3tools/contracts/review";
 
 import { GIT_IGNORED_WHITESPACE } from "@t3tools/client-runtime/whitespace-changes";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { resolveFileDiffPath } from "./diffRendering";
 

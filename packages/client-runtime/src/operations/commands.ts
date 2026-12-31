@@ -1,3 +1,19 @@
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  OrchestrationV2CheckpointUnavailableError,
+  OrchestrationV2DispatchCommandError,
+  type OrchestrationV2Command,
+  type OrchestrationV2CreationSource,
+  type OrchestrationV2GetThreadProjectionInput,
+  type ThreadGroup,
+} from "@t3tools/contracts/orchestrationV2";
+
+import {
+  type ProviderApprovalDecision,
+  type ProviderInteractionMode,
+  type ProviderUserInputAnswers,
+  type RuntimeMode,
+} from "@t3tools/contracts/providerPolicy";
 import { msg } from "gt-i18n";
 import { translatableMessage, withI18nMessage } from "../errors/translatable.ts";
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
@@ -21,26 +37,13 @@ import type { ChatAttachment, UploadChatAttachment } from "@t3tools/contracts/ch
 import type { ThreadEnvMode } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
-import {
-  ORCHESTRATION_V2_WS_METHODS,
-  OrchestrationV2CheckpointUnavailableError,
-  OrchestrationV2DispatchCommandError,
-  type OrchestrationV2Command,
-  type OrchestrationV2CreationSource,
-  type OrchestrationV2GetThreadProjectionInput,
-  type ThreadGroup,
-} from "@t3tools/contracts/orchestrationV2";
+
 import type {
   ProjectIconOverride,
   ProjectScript,
   ProjectTrackedFolder,
 } from "@t3tools/contracts/project";
-import type {
-  ProviderApprovalDecision,
-  ProviderInteractionMode,
-  ProviderUserInputAnswers,
-  RuntimeMode,
-} from "@t3tools/contracts/providerPolicy";
+
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { ThreadLinkedPullRequest } from "@t3tools/contracts/threadPullRequest";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";

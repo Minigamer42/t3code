@@ -4,7 +4,7 @@ import {
   type GenerationSpeedHistory as History,
   type UsageSummaryInput,
   UsageReadError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
 import * as Context from "effect/Context";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as DateTime from "effect/DateTime";

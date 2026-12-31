@@ -1,8 +1,10 @@
+import { type GitStackStatusResult, type GitStackManageInput } from "@t3tools/contracts/gitStack";
+
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as CiMonitor from "../ci/CiMonitor.ts";
-import type { GitWorkflowProgress } from "@t3tools/contracts";
+import { type GitWorkflowProgress } from "@t3tools/contracts/gitWorkflowProgress";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as Context from "effect/Context";
@@ -12,8 +14,6 @@ import * as FileSystem from "effect/FileSystem";
 
 import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
 import {
-  type GitStackStatusResult,
-  type GitStackManageInput,
   GitManagerError,
   GitCommandError,
   type VcsSwitchRefInput,
@@ -289,8 +289,10 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
   const registry = yield* VcsDriverRegistry.VcsDriverRegistry;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const fileSystem = yield* FileSystem.FileSystem;
-  const withPublication: CiMonitor.CiMonitor["Service"]["withPublication"] = ciMonitor?.withPublication ?? ((_cwd, effect) => effect);
-  const recordPush: CiMonitor.CiMonitor["Service"]["recordPush"] = ciMonitor?.recordPush ?? (() => Effect.void);
+  const withPublication: CiMonitor.CiMonitor["Service"]["withPublication"] =
+    ciMonitor?.withPublication ?? ((_cwd, effect) => effect);
+  const recordPush: CiMonitor.CiMonitor["Service"]["recordPush"] =
+    ciMonitor?.recordPush ?? (() => Effect.void);
 
   const asUserAction = Effect.provideService(SourceControlRateLimit.Interactive, true);
 
@@ -572,16 +574,15 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
                 withLocalChanges,
                 onPush: (cwd, branch, remoteName) =>
                   recordPush({
-                      cwd,
-                      branch,
-                      ...(remoteName ? { remoteName } : {}),
-                      threadId: input.threadId ?? null,
-                    })
-                    .pipe(
-                      Effect.andThen(
-                        options?.onPush ? options.onPush(cwd, branch, remoteName) : Effect.void,
-                      ),
+                    cwd,
+                    branch,
+                    ...(remoteName ? { remoteName } : {}),
+                    threadId: input.threadId ?? null,
+                  }).pipe(
+                    Effect.andThen(
+                      options?.onPush ? options.onPush(cwd, branch, remoteName) : Effect.void,
                     ),
+                  ),
               }),
             ),
           ),
@@ -658,23 +659,23 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
       "GitWorkflowService.resolvePullRequest",
       gitManager.resolvePullRequest,
     ),
-    preparePullRequestThread: Effect.fn("GitWorkflowService.preparePullRequestThread")(
-      function (input, options) {
-        return ensureGit("GitWorkflowService.preparePullRequestThread", input.cwd).pipe(
-          Effect.flatMap((handle) =>
-            input.mode === "local"
-              ? withCheckoutLease(
-                  handle.repository.rootPath,
-                  (options?.beforeCheckout ?? Effect.void).pipe(
-                    Effect.andThen(gitManager.preparePullRequestThread(input)),
-                  ),
-                )
-              : gitManager.preparePullRequestThread(input),
-          ),
-        );
-      },
-      asUserAction,
-    ),
+    preparePullRequestThread: Effect.fn("GitWorkflowService.preparePullRequestThread")(function (
+      input,
+      options,
+    ) {
+      return ensureGit("GitWorkflowService.preparePullRequestThread", input.cwd).pipe(
+        Effect.flatMap((handle) =>
+          input.mode === "local"
+            ? withCheckoutLease(
+                handle.repository.rootPath,
+                (options?.beforeCheckout ?? Effect.void).pipe(
+                  Effect.andThen(gitManager.preparePullRequestThread(input)),
+                ),
+              )
+            : gitManager.preparePullRequestThread(input),
+        ),
+      );
+    }, asUserAction),
     listRefs: Effect.fn("GitWorkflowService.listRefs")(function (input) {
       return detectGitRepositoryForCommand("GitWorkflowService.listRefs", input.cwd).pipe(
         Effect.flatMap((isGitRepository) =>
@@ -826,7 +827,11 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
 /** @public */
 export const make = Effect.gen(function* () {
   const gitManager = yield* GitManager.GitManager;
-  return yield* makeWithGitManager(gitManager, yield* PullRequestService.PullRequestService, Option.getOrUndefined(yield* Effect.serviceOption(CiMonitor.CiMonitor)));
+  return yield* makeWithGitManager(
+    gitManager,
+    yield* PullRequestService.PullRequestService,
+    Option.getOrUndefined(yield* Effect.serviceOption(CiMonitor.CiMonitor)),
+  );
 });
 
 export const layer = Layer.effect(GitWorkflowService, make);

@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  CommandId,
-  EnvironmentId,
-  ThreadId,
-  type GitStartCommitWorkflowResult,
-} from "@t3tools/contracts";
+import { CommandId, EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type GitStartCommitWorkflowResult } from "@t3tools/contracts/gitCommitWorkflow";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import * as Layer from "effect/Layer";
@@ -25,7 +21,12 @@ vi.mock("./runtime.ts", async (importOriginal) => ({
   createEnvironmentRpcCommand: (_runtime: unknown, options: { label: string }) => ({
     label: options.label,
     permissionAtom: () => Atom.make(true),
-    run: () => Effect.promise(() => rpc.execute!()).pipe(Effect.flatMap((result) => result._tag === "Success" ? Effect.succeed(result.value) : Effect.failCause(result.cause))),
+    run: () =>
+      Effect.promise(() => rpc.execute!()).pipe(
+        Effect.flatMap((result) =>
+          result._tag === "Success" ? Effect.succeed(result.value) : Effect.failCause(result.cause),
+        ),
+      ),
   }),
 }));
 

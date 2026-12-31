@@ -26,16 +26,19 @@ import {
   type PullRequestProviderApi,
   type ProviderRepositoryRef,
 } from "@t3tools/source-control-core/server/PullRequestProvider";
-import { reviewBody, toMergeability, workflowRunIdOf } from "./gitHubPullRequestJson.ts";
-import * as Arr from "effect/Array";
-import type {
-  GitHubPullRequestChecksRead,
-  GitHubPullRequestCore,
-  GitHubPullRequestListItem,
-  GitHubUnfinishedWorkflowRun,
-  GitHubViewerAccess,
-  GitHubWorkflowRunApproval,
+import {
+  reviewBody,
+  toMergeability,
+  workflowRunIdOf,
+  type GitHubPullRequestChecksRead,
+  type GitHubPullRequestCore,
+  type GitHubPullRequestListItem,
+  type GitHubUnfinishedWorkflowRun,
+  type GitHubViewerAccess,
+  type GitHubWorkflowRunApproval,
 } from "./gitHubPullRequestJson.ts";
+import * as Arr from "effect/Array";
+
 import { definition } from "../shared/definition.ts";
 
 /**

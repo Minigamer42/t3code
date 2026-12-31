@@ -52,7 +52,11 @@ import type {
 } from "@t3tools/contracts/review";
 import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
 import { createLegacyTextEncodingDetector } from "@t3tools/shared/filePreview";
-import { isOriginRefShadowedByLocal, refSearchMatcher, isTemporaryWorktreeBranch } from "@t3tools/shared/git";
+import {
+  isOriginRefShadowedByLocal,
+  refSearchMatcher,
+  isTemporaryWorktreeBranch,
+} from "@t3tools/shared/git";
 import { unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { RAISE_OOM_SCORE_LINE } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -6628,7 +6632,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         );
         if (kept.length > 0) {
           yield* preserveDeletions();
-          return { ...commitPathspecs(kept, fromStdin), filePaths: kept, fromStdin, stagedDeletions };
+          return {
+            ...commitPathspecs(kept, fromStdin),
+            filePaths: kept,
+            fromStdin,
+            stagedDeletions,
+          };
         }
       }
       yield* preserveDeletions();
@@ -6875,33 +6884,38 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
           const stagedPatch = yield* options?.binaryPatch
             ? executeGit(
-            "GitVcsDriver.prepareCommitContext.stagedPatch",
-            cwd,
-            [
-              "-c",
-              "diff.relative=false",
-              "diff",
-              "--no-color",
-              "--no-ext-diff",
-              "--no-textconv",
-              "--cached",
-              "--patch",
-              "--minimal",
-              ...(options?.binaryPatch ? ["--binary", "--full-index"] : []),
-            ],
-            {
-              env,
-              maxOutputBytes: options?.maxOutputBytes ?? PREPARED_COMMIT_PATCH_MAX_OUTPUT_BYTES,
-              appendTruncationMarker: true,
-            },
-          ).pipe(Effect.map((result) => ({ ...result, stdout: result.stdout })))
+                "GitVcsDriver.prepareCommitContext.stagedPatch",
+                cwd,
+                [
+                  "-c",
+                  "diff.relative=false",
+                  "diff",
+                  "--no-color",
+                  "--no-ext-diff",
+                  "--no-textconv",
+                  "--cached",
+                  "--patch",
+                  "--minimal",
+                  ...(options?.binaryPatch ? ["--binary", "--full-index"] : []),
+                ],
+                {
+                  env,
+                  maxOutputBytes: options?.maxOutputBytes ?? PREPARED_COMMIT_PATCH_MAX_OUTPUT_BYTES,
+                  appendTruncationMarker: true,
+                },
+              ).pipe(Effect.map((result) => ({ ...result, stdout: result.stdout })))
             : readContextPatch(
-            "GitVcsDriver.prepareCommitContext.stagedPatch",
-            cwd,
-            ["--cached"],
-            PREPARED_COMMIT_PATCH_MAX_OUTPUT_BYTES,
-            env,
-          ).pipe(Effect.map((stdout) => ({ stdout, stdoutTruncated: stdout.endsWith(OUTPUT_TRUNCATED_MARKER) })));
+                "GitVcsDriver.prepareCommitContext.stagedPatch",
+                cwd,
+                ["--cached"],
+                PREPARED_COMMIT_PATCH_MAX_OUTPUT_BYTES,
+                env,
+              ).pipe(
+                Effect.map((stdout) => ({
+                  stdout,
+                  stdoutTruncated: stdout.endsWith(OUTPUT_TRUNCATED_MARKER),
+                })),
+              );
 
           return {
             stagedSummary,
@@ -7208,30 +7222,31 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             commitEnv = { GIT_INDEX_FILE: path.join(directory, "index") };
             yield* stageCommitChanges(cwd, selection.filePaths, commitEnv);
           }
-          const checkStagedChanges = selection && !commitEnv
-            ? runGit(
-                "GitVcsDriver.commit.stagedChanges",
-                cwd,
-                [
-                  "commit",
-                  "--dry-run",
-                  "--short",
-                  "--untracked-files=no",
-                  "--only",
-                  ...selection.args,
-                ],
-                { stdin: selection.stdin, appendTruncationMarker: true },
-              ).pipe(
-                Effect.as(true),
-                Effect.catchIf(
-                  (error) => error.exitCode === 1,
-                  () => Effect.succeed(false),
-                ),
-              )
-            : executeGit("GitVcsDriver.commit.stagedChanges", cwd, [...diffCached, "--quiet"], {
-                allowNonZeroExit: true,
-                env: commitEnv,
-              }).pipe(Effect.map(({ exitCode }) => exitCode !== 0));
+          const checkStagedChanges =
+            selection && !commitEnv
+              ? runGit(
+                  "GitVcsDriver.commit.stagedChanges",
+                  cwd,
+                  [
+                    "commit",
+                    "--dry-run",
+                    "--short",
+                    "--untracked-files=no",
+                    "--only",
+                    ...selection.args,
+                  ],
+                  { stdin: selection.stdin, appendTruncationMarker: true },
+                ).pipe(
+                  Effect.as(true),
+                  Effect.catchIf(
+                    (error) => error.exitCode === 1,
+                    () => Effect.succeed(false),
+                  ),
+                )
+              : executeGit("GitVcsDriver.commit.stagedChanges", cwd, [...diffCached, "--quiet"], {
+                  allowNonZeroExit: true,
+                  env: commitEnv,
+                }).pipe(Effect.map(({ exitCode }) => exitCode !== 0));
           // Every commit needs the config read, so it overlaps a check the commit waits for anyway.
           const [hasStagedChanges, stripsMessageLine] = yield* Effect.all(
             [checkStagedChanges, wouldStripCommitMessage(cwd, `${subject}\n${body}`)],
@@ -9138,7 +9153,13 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }
 
     const cwd = repository.worktreeRoot;
-    if (input.fileListOnly && input.metadataOnly && !input.file && !input.files && !input.commitSha) {
+    if (
+      input.fileListOnly &&
+      input.metadataOnly &&
+      !input.file &&
+      !input.files &&
+      !input.commitSha
+    ) {
       const review =
         sourceKind === "working-tree"
           ? { baseRef: null, mergeBase: "HEAD" }

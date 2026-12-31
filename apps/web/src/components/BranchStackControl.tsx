@@ -1,10 +1,6 @@
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type GitStackManageInput,
-  type ThreadId,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, type ThreadId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type GitStackManageInput } from "@t3tools/contracts/gitStack";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useState } from "react";
 import { scopeThreadRef, scopeProjectRef } from "@t3tools/client-runtime/environment";

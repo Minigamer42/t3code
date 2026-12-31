@@ -20,8 +20,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { settingSwitch } from "@t3tools/client-runtime/scoped-switch";
-import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScopedSwitchRow } from "../../components/ui/ScopedSwitchRow";
 import { useEnvironments } from "../../state/environments";

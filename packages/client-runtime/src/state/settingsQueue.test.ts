@@ -1,10 +1,10 @@
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  type ServerConfig,
   type ServerSettings,
   ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
@@ -50,12 +50,19 @@ function harness(stored = new Map<EnvironmentId, string>()) {
     onFailure: (error) => failures.push(error),
     command: {
       label: "settings-test",
-      run: (_registry, { environmentId, input }) => Effect.promise(async () => {
-        if (!isSettingsPatch(input.patch)) throw new Error("Invalid settings patch");
-        const reply = Promise.withResolvers<Reply>();
-        slot(sent++).resolve({ environmentId, patch: input.patch, reply: reply.resolve });
-        return reply.promise;
-      }).pipe(Effect.flatMap((result) => result._tag === "Success" ? Effect.succeed(result.value) : Effect.failCause(result.cause))),
+      run: (_registry, { environmentId, input }) =>
+        Effect.promise(async () => {
+          if (!isSettingsPatch(input.patch)) throw new Error("Invalid settings patch");
+          const reply = Promise.withResolvers<Reply>();
+          slot(sent++).resolve({ environmentId, patch: input.patch, reply: reply.resolve });
+          return reply.promise;
+        }).pipe(
+          Effect.flatMap((result) =>
+            result._tag === "Success"
+              ? Effect.succeed(result.value)
+              : Effect.failCause(result.cause),
+          ),
+        ),
     },
   });
   const registry = AtomRegistry.make();

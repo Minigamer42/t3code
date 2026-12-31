@@ -2,9 +2,8 @@ import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-statu
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+
 import { useState } from "react";
-import { Platform } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";

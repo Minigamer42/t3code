@@ -1,4 +1,4 @@
-import type { CiActivity } from "@t3tools/contracts";
+import { type CiActivity } from "@t3tools/contracts/ci";
 
 export function ciFailureMessage(
   activity: Pick<CiActivity, "branch" | "sha" | "label"> & {

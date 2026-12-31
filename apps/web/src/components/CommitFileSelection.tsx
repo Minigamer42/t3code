@@ -1,5 +1,5 @@
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
-import type { VcsStatusResult } from "@t3tools/contracts";
+import { type VcsStatusResult } from "@t3tools/contracts/git";
 import { useState } from "react";
 import * as Schema from "effect/Schema";
 import { ChevronDownIcon, ChevronRightIcon, FolderIcon } from "lucide-react";

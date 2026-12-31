@@ -1,4 +1,7 @@
-import type { GitWorkflowProgress, GitWorkflowStep } from "@t3tools/contracts";
+import {
+  type GitWorkflowProgress,
+  type GitWorkflowStep,
+} from "@t3tools/contracts/gitWorkflowProgress";
 import { View } from "react-native";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { cn } from "../../../lib/cn";

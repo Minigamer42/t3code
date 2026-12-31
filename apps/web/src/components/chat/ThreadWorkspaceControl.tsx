@@ -1,12 +1,9 @@
 import { useSidebarProjectScope } from "../../hooks/useSidebarProjectScope";
 import { useState } from "react";
 import { AsyncResult } from "effect/reactivity";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ThreadId,
-  type VcsStatusResult,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type VcsStatusResult } from "@t3tools/contracts/git";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { fileBasename } from "@t3tools/shared/path";
 import { useProjects, useThreadShell } from "../../state/entities";

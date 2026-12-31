@@ -1820,9 +1820,7 @@ export const make = Effect.gen(function* () {
               }
               return withBoundedBacklog(
                 Stream.fromSubscription(subscription).pipe(
-                  Stream.filter(
-                    (change) => change.revision > snapshotRevision,
-                  ),
+                  Stream.filter((change) => change.revision > snapshotRevision),
                 ),
                 {
                   first: enriched,

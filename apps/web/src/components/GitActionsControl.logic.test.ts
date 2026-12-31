@@ -1,6 +1,6 @@
+import { type ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import type { VcsStatusResult } from "@t3tools/contracts/git";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/orchestrationV2";
-import type { GitStackStatusResult } from "@t3tools/contracts/gitStack";
+
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveAutoFeatureBranchName } from "@t3tools/shared/git";

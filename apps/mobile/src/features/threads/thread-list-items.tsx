@@ -2,6 +2,7 @@ import {
   threadGroupRowLayout,
   type ThreadGroupDestination,
   type ThreadGroupRow,
+  threadGroupPinnable,
 } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -92,12 +93,27 @@ import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSym
 import { ThreadGroupIcon } from "./ThreadGroupEditSheet";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { groupIconFallbacks, sameProjects } from "@t3tools/client-runtime/state/project-grouping";
-import type {
-  ProjectFolderDot,
-  ThreadListGroupHeading,
-  ThreadListProjectFolderListItem,
-  ThreadListProjectFolderMoreListItem,
-  ThreadListVariant,
+import {
+  type ProjectFolderDot,
+  type ThreadListGroupHeading,
+  type ThreadListProjectFolderListItem,
+  type ThreadListProjectFolderMoreListItem,
+  type ThreadListVariant,
+  canSettleSnoozedThread,
+  layoutThreadListRowMenuActions,
+  resolveThreadListProviderStack,
+  resolveThreadListRowStatus,
+  resolveThreadListSnoozeGateExpiryMs,
+  resolveThreadListSnoozeMenuSelection,
+  resolveThreadListSnoozePresets,
+  resolveThreadListStatus,
+  resolveThreadListSwipeActions,
+  resolveThreadSwipeButtons,
+  THREAD_LIST_SETTLED_PAGE_COUNT,
+  threadHasUnseenCompletion,
+  threadListMinute,
+  type ThreadListStatus,
+  type ThreadSwipePreferences,
 } from "@t3tools/client-runtime/state/thread-list";
 import type { HomeProjectScope } from "../home/homeThreadList";
 import {
@@ -139,25 +155,9 @@ import {
   type ThreadGroupHeadingChoice,
 } from "./threadGroupActions";
 import type { BulkThreadListHandlers } from "./ThreadListSelectionBar";
-import {
-  canSettleSnoozedThread,
-  layoutThreadListRowMenuActions,
-  resolveThreadListProviderStack,
-  resolveThreadListRowStatus,
-  resolveThreadListSnoozeGateExpiryMs,
-  resolveThreadListSnoozeMenuSelection,
-  resolveThreadListSnoozePresets,
-  resolveThreadListStatus,
-  resolveThreadListSwipeActions,
-  resolveThreadSwipeButtons,
-  THREAD_LIST_SETTLED_PAGE_COUNT,
-  threadHasUnseenCompletion,
-  threadListMinute,
-  type ThreadListStatus,
-  type ThreadSwipePreferences,
-} from "@t3tools/client-runtime/state/thread-list";
+
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
-import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
+
 import { threadCanArchive } from "../home/threadArchive";
 import {
   threadCanChangeProject,

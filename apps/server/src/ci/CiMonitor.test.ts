@@ -3,13 +3,12 @@ import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSour
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type CiPipeline, type CiActivity } from "@t3tools/contracts/ci";
 import {
-  ThreadId,
-  type CiPipeline,
-  type CiActivity,
   SourceControlProviderKind,
   SourceControlProviderError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as FileSystem from "effect/FileSystem";

@@ -19,7 +19,11 @@ export function useScopedSettingsTargets() {
   const save = useSettingsSave();
   const filter = useSettingsEnvironmentFilter();
   const { selectedTargets, projectGroups, selectedProjectKey } = filter;
-  const writableEnvironments = useEnvironmentsWithScope(selectedTargets, AuthSettingsWriteScope);
+  const writableEnvironments = useEnvironmentsWithScope(
+    selectedTargets,
+    AuthSettingsWriteScope,
+    true,
+  );
   const projectSelected = selectedProjectKey !== null;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
   const checkouts = projectSelected

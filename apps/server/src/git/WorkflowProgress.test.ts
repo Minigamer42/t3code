@@ -6,7 +6,8 @@ import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { GitManagerError, type GitWorkflowProgress } from "@t3tools/contracts";
+import { GitManagerError } from "@t3tools/contracts/git";
+import { type GitWorkflowProgress } from "@t3tools/contracts/gitWorkflowProgress";
 import { make } from "./WorkflowProgress.ts";
 
 it.layer(NodeServices.layer)("workflow progress", (it) => {
