@@ -13,6 +13,7 @@ import {
   RunId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
+import type { VcsStatusLocalResult } from "@t3tools/contracts/git";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { WorktreeMcpHandoffInput } from "@t3tools/contracts/worktreeMcp";
@@ -238,7 +239,7 @@ const makeHarness = (options: HarnessOptions = {}) => {
         payload: {
           projectId,
           title: "Worktree test project",
-          workspaceRoot,
+          workspaceRoot: options.workspaceRoot ?? workspaceRoot,
           defaultModelSelection: null,
           scripts: [],
           createdAt: "2026-01-01T00:00:00.000Z",
@@ -626,6 +627,15 @@ describe("t3_worktree_handoff_existing", () => {
         thread: { worktreePath: input.checkout === "project" ? null : target },
         git: {
           listWorktrees: () => Effect.succeed({ worktrees: [{ path: target, refName: "dev" }] }),
+          localStatus: () =>
+            Effect.succeed({
+              isRepo: true,
+              hasPrimaryRemote: false,
+              isDefaultRef: true,
+              refName: "dev",
+              hasWorkingTreeChanges: false,
+              workingTree: { files: [], insertions: 0, deletions: 0 },
+            } satisfies VcsStatusLocalResult),
         },
       });
       const service = yield* resolveService(harness);
@@ -669,19 +679,37 @@ describe("t3_worktree_handoff_existing", () => {
       yield* fs.makeDirectory(projectRoot, { recursive: true });
       yield* fs.writeFileString(`${target}/keep.txt`, "Uncommitted owner work\n");
       const before = yield* git.listWorktrees({ cwd });
+      const localStatus: GitWorkflowService.GitWorkflowService["Service"]["localStatus"] = (
+        input,
+      ) =>
+        git.statusDetailsLocal(input.cwd).pipe(
+          Effect.map((details) => ({
+            isRepo: details.isRepo,
+            hasPrimaryRemote: details.hasOriginRemote,
+            isDefaultRef: details.isDefaultBranch,
+            refName: details.branch,
+            ...(details.headSha ? { headSha: details.headSha } : {}),
+            hasWorkingTreeChanges: details.hasWorkingTreeChanges,
+            workingTree: details.workingTree,
+            ...(details.branchChanges ? { branchChanges: details.branchChanges } : {}),
+          })),
+        );
       const harness = makeHarness({
         workspaceRoot: projectRoot,
         currentBranch: null,
-        git: { listWorktrees: () => git.listWorktrees({ cwd }) },
+        git: { listWorktrees: () => git.listWorktrees({ cwd }), localStatus },
       });
-      const service = yield* resolveService(harness);
+      const context = yield* Layer.build(harness.layer);
+      const service = Context.get(context, WorktreeMcpService.WorktreeMcpService);
+      const caller = (yield* Context.get(context, Orchestrator.OrchestratorV2)
+        .getThreadProjection(threadId)).runs[0]!;
       const attached = yield* service.handoffExisting(
         harness.scope,
         {
           worktreePath: target,
           continuationPrompt: "Verify my lease, then continue the task.",
         },
-        RunId.make("run:handoff-caller"),
+        caller.id,
       );
       expect(attached).toMatchObject({
         worktreePath: target,
@@ -702,16 +730,19 @@ describe("t3_worktree_handoff_existing", () => {
         workspaceRoot: projectRoot,
         currentBranch: "main",
         thread: { worktreePath: target },
-        git: { listWorktrees: () => git.listWorktrees({ cwd }) },
+        git: { listWorktrees: () => git.listWorktrees({ cwd }), localStatus },
       });
-      const returningService = yield* resolveService(returning);
+      const returningContext = yield* Layer.build(returning.layer);
+      const returningService = Context.get(returningContext, WorktreeMcpService.WorktreeMcpService);
+      const returningCaller = (yield* Context.get(returningContext, Orchestrator.OrchestratorV2)
+        .getThreadProjection(threadId)).runs[0]!;
       const returned = yield* returningService.handoffExisting(
         returning.scope,
         {
           worktreePath: projectRoot,
           continuationPrompt: "Release my lease after checking cleanup.",
         },
-        RunId.make("run:handoff-caller"),
+        returningCaller.id,
       );
       expect(returned.worktreePath).toBeNull();
       expect(returned.branch).toBe("main");
