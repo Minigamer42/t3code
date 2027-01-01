@@ -28,7 +28,7 @@ export const WorktreeMcpExistingHandoffInput = Schema.Struct({
   worktreePath: TrimmedNonEmptyString.annotate({
     description: "Exact registered checkout path, including the project checkout to return there.",
   }),
-  continuationPrompt: WorktreeMcpHandoffInput.fields.continuationPrompt,
+  continuationPrompt: Schema.optional(TrimmedNonEmptyString),
 });
 export type WorktreeMcpExistingHandoffInput = typeof WorktreeMcpExistingHandoffInput.Type;
 
