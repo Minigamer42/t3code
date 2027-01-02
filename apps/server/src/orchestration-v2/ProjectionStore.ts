@@ -1,4 +1,5 @@
 import { type ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import {
   isIntermediateCheckpointBaseline,
   isOrchestrationV2WorkActive,
@@ -72,7 +73,7 @@ import {
   GuestMessageId,
   GuestShareId,
   type ProviderSessionId,
-  type ProviderThreadId,
+  ProviderThreadId,
   type ProviderTurnId,
   type RunAttemptId,
   RunId,
