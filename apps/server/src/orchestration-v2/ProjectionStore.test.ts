@@ -9176,7 +9176,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               createdBy,
               creationSource,
               ...(idleCompaction === undefined ? {} : { idleCompaction }),
-              ...(response === undefined || createdBy === "user" ? {} : { scheduledTaskId: ScheduledTaskId.make("quiet-check") }),
+              ...(response === undefined || createdBy === "user"
+                ? {}
+                : { scheduledTaskId: ScheduledTaskId.make("quiet-check") }),
               runId,
               role: "user",
               text,
@@ -9191,7 +9193,11 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           nodeId: NodeId.make(`node:projection-shell-silent:${key}`),
           driver,
           occurredAt: now,
-          payload: makeRun(threadId, runId, now, { userMessageId: messageId, status: response === undefined ? "running" : "completed", completedAt: response === undefined ? null : now }),
+          payload: makeRun(threadId, runId, now, {
+            userMessageId: messageId,
+            status: response === undefined ? "running" : "completed",
+            completedAt: response === undefined ? null : now,
+          }),
         });
 
         if (response !== undefined) {
