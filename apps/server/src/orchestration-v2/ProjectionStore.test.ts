@@ -7313,6 +7313,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       const nowIso = DateTime.formatIso(now);
       const threadId = ThreadId.make("thread:paged-scrollback");
       const runId = RunId.make("run:paged-scrollback");
+      const providerThreadId = ProviderThreadId.make("provider-thread:paged-scrollback");
       const itemCount = 2_100;
       yield* projectionStore.apply(
         threadCreatedEvent(
@@ -7328,9 +7329,10 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           run_id, thread_id, ordinal, provider, provider_thread_id, status,
           requested_at, completed_at, payload_json
         ) VALUES (
-          ${runId}, ${threadId}, 1, 'codex', NULL, 'completed', ${nowIso}, ${nowIso},
+          ${runId}, ${threadId}, 1, 'codex', ${providerThreadId}, 'completed', ${nowIso}, ${nowIso},
           ${encodeUnknownJsonString(
             makeRun(threadId, runId, now, {
+              providerThreadId,
               userMessageId: MessageId.make("message:paged-scrollback"),
               rootNodeId: NodeId.make("node:paged-scrollback"),
             }),
@@ -7433,7 +7435,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           .pipe(Effect.withTracer(history.tracer));
         assert.isTrue(
           page.items.every(
-            (row) => row.runStatus === "completed" && row.runProviderThreadId === null,
+            (row) => row.runStatus === "completed" && row.runProviderThreadId === providerThreadId,
           ),
         );
         historyIds.push(...page.items.map((row) => String(row.sourceItemId)));
